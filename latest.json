@@ -1,12 +1,12 @@
 {
   "schema_version": "3.0",
-  "generated_at": "2026-12-20T14:28:07.438156Z",
-  "vantage_point": "GitHub Actions runner (GitHub Actions 1000005546)",
+  "generated_at": "2026-12-20T14:36:41.074558Z",
+  "vantage_point": "GitHub Actions runner (GitHub Actions 1000005548)",
   "featured_ready": false,
   "counters": {
-    "probes_logged": 3,
+    "probes_logged": 6,
     "days_running": 1,
-    "problem_calls": 2,
+    "problem_calls": 4,
     "cassettes_ci_passing": 3
   },
   "providers": [
@@ -14,16 +14,22 @@
       "provider": "gemini",
       "display_name": "Gemini",
       "model_id": "gemini-3.5-flash-lite",
-      "last_probe_utc": "2026-12-20T14:28:04.026830Z",
+      "last_probe_utc": "2026-12-20T14:36:37.239864Z",
       "label": "OK",
       "tone": "green",
-      "edge_ttfb_ms": 2426.03,
-      "ttft_ms": 2426.32,
-      "ok_24h_count": 1,
-      "total_24h_eligible": 1,
+      "edge_ttfb_ms": 2038.67,
+      "ttft_ms": 2038.97,
+      "ok_24h_count": 2,
+      "total_24h_eligible": 2,
       "strip_24h": [
         {
           "observed_at_utc": "2026-12-20T14:28:04.026830Z",
+          "outcome": "OK",
+          "label": "OK",
+          "tone": "green"
+        },
+        {
+          "observed_at_utc": "2026-12-20T14:36:37.239864Z",
           "outcome": "OK",
           "label": "OK",
           "tone": "green"
@@ -33,17 +39,23 @@
     {
       "provider": "groq",
       "display_name": "Groq",
-      "model_id": "llama-3.1-8b-instant",
-      "last_probe_utc": "2026-12-20T14:28:04.096089Z",
+      "model_id": "llama-3.3-70b-versatile",
+      "last_probe_utc": "2026-12-20T14:36:37.312458Z",
       "label": "Model retired",
       "tone": "grey",
-      "edge_ttfb_ms": 107.29,
+      "edge_ttfb_ms": 67.19,
       "ttft_ms": null,
       "ok_24h_count": 0,
       "total_24h_eligible": 0,
       "strip_24h": [
         {
           "observed_at_utc": "2026-12-20T14:28:04.096089Z",
+          "outcome": "MODEL_RETIRED_404",
+          "label": "Model retired",
+          "tone": "grey"
+        },
+        {
+          "observed_at_utc": "2026-12-20T14:36:37.312458Z",
           "outcome": "MODEL_RETIRED_404",
           "label": "Model retired",
           "tone": "grey"
@@ -54,16 +66,22 @@
       "provider": "openrouter",
       "display_name": "OpenRouter",
       "model_id": "nvidia/nemotron-3.5-lightning:free",
-      "last_probe_utc": "2026-12-20T14:28:04.096605Z",
+      "last_probe_utc": "2026-12-20T14:36:37.313056Z",
       "label": "Failing",
       "tone": "red",
-      "edge_ttfb_ms": 143.42,
+      "edge_ttfb_ms": 242.48,
       "ttft_ms": null,
       "ok_24h_count": 0,
-      "total_24h_eligible": 1,
+      "total_24h_eligible": 2,
       "strip_24h": [
         {
           "observed_at_utc": "2026-12-20T14:28:04.096605Z",
+          "outcome": "SCHEMA_INVALID",
+          "label": "Failing",
+          "tone": "red"
+        },
+        {
+          "observed_at_utc": "2026-12-20T14:36:37.313056Z",
           "outcome": "SCHEMA_INVALID",
           "label": "Failing",
           "tone": "red"
@@ -72,6 +90,48 @@
     }
   ],
   "last_10_probes": [
+    {
+      "observed_at_utc": "2026-12-20T14:36:37.313056Z",
+      "provider": "openrouter",
+      "display_name": "OpenRouter",
+      "outcome": "SCHEMA_INVALID",
+      "label": "Failing",
+      "tone": "red",
+      "edge_ttfb_ms": 242.48,
+      "ttft_ms": null,
+      "http_status": 200,
+      "retry_after_sec": null,
+      "model_id": "nvidia/nemotron-3.5-lightning:free",
+      "cron_lag_sec": 37.3
+    },
+    {
+      "observed_at_utc": "2026-12-20T14:36:37.312458Z",
+      "provider": "groq",
+      "display_name": "Groq",
+      "outcome": "MODEL_RETIRED_404",
+      "label": "Model retired",
+      "tone": "grey",
+      "edge_ttfb_ms": 67.19,
+      "ttft_ms": null,
+      "http_status": 404,
+      "retry_after_sec": null,
+      "model_id": "llama-3.3-70b-versatile",
+      "cron_lag_sec": 37.3
+    },
+    {
+      "observed_at_utc": "2026-12-20T14:36:37.239864Z",
+      "provider": "gemini",
+      "display_name": "Gemini",
+      "outcome": "OK",
+      "label": "OK",
+      "tone": "green",
+      "edge_ttfb_ms": 2038.67,
+      "ttft_ms": 2038.97,
+      "http_status": 200,
+      "retry_after_sec": null,
+      "model_id": "gemini-3.5-flash-lite",
+      "cron_lag_sec": 37.2
+    },
     {
       "observed_at_utc": "2026-12-20T14:28:04.096605Z",
       "provider": "openrouter",
@@ -116,6 +176,30 @@
     }
   ],
   "what_it_caught": [
+    {
+      "observed_at_utc": "2026-12-20T14:36:37.313056Z",
+      "provider": "openrouter",
+      "display_name": "OpenRouter",
+      "outcome": "SCHEMA_INVALID",
+      "badge_text": "200",
+      "tone": "red",
+      "headline": "HTTP 200 returned malformed JSON",
+      "system_action": "Counted as structured-output validity failure and saved to artifact",
+      "cassette_test_path": null,
+      "ci_replay_passing": null
+    },
+    {
+      "observed_at_utc": "2026-12-20T14:36:37.312458Z",
+      "provider": "groq",
+      "display_name": "Groq",
+      "outcome": "MODEL_RETIRED_404",
+      "badge_text": "404",
+      "tone": "grey",
+      "headline": "Endpoint returned HTTP 404",
+      "system_action": "Excluded from 24h success %, awaiting models.yaml update",
+      "cassette_test_path": null,
+      "ci_replay_passing": null
+    },
     {
       "observed_at_utc": "2026-12-20T14:28:04.096605Z",
       "provider": "openrouter",
@@ -183,6 +267,48 @@
       "retry_after_sec": null,
       "model_id": "nvidia/nemotron-3.5-lightning:free",
       "cron_lag_sec": 4.1
+    },
+    {
+      "observed_at_utc": "2026-12-20T14:36:37.239864Z",
+      "provider": "gemini",
+      "display_name": "Gemini",
+      "outcome": "OK",
+      "label": "OK",
+      "tone": "green",
+      "edge_ttfb_ms": 2038.67,
+      "ttft_ms": 2038.97,
+      "http_status": 200,
+      "retry_after_sec": null,
+      "model_id": "gemini-3.5-flash-lite",
+      "cron_lag_sec": 37.2
+    },
+    {
+      "observed_at_utc": "2026-12-20T14:36:37.312458Z",
+      "provider": "groq",
+      "display_name": "Groq",
+      "outcome": "MODEL_RETIRED_404",
+      "label": "Model retired",
+      "tone": "grey",
+      "edge_ttfb_ms": 67.19,
+      "ttft_ms": null,
+      "http_status": 404,
+      "retry_after_sec": null,
+      "model_id": "llama-3.3-70b-versatile",
+      "cron_lag_sec": 37.3
+    },
+    {
+      "observed_at_utc": "2026-12-20T14:36:37.313056Z",
+      "provider": "openrouter",
+      "display_name": "OpenRouter",
+      "outcome": "SCHEMA_INVALID",
+      "label": "Failing",
+      "tone": "red",
+      "edge_ttfb_ms": 242.48,
+      "ttft_ms": null,
+      "http_status": 200,
+      "retry_after_sec": null,
+      "model_id": "nvidia/nemotron-3.5-lightning:free",
+      "cron_lag_sec": 37.3
     }
   ],
   "latency_bands": [
@@ -192,6 +318,18 @@
       "metric": "ttft_ms",
       "observed_ms": 2426.32,
       "baseline_n": 0,
+      "baseline_median_ms": null,
+      "effective_mad_ms": null,
+      "upper_band_ms": null,
+      "z_mod": null,
+      "is_anomaly": false
+    },
+    {
+      "observed_at_utc": "2026-12-20T14:36:37.239864Z",
+      "provider": "gemini",
+      "metric": "ttft_ms",
+      "observed_ms": 2038.97,
+      "baseline_n": 1,
       "baseline_median_ms": null,
       "effective_mad_ms": null,
       "upper_band_ms": null,
