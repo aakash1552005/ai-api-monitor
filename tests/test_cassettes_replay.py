@@ -22,11 +22,13 @@ async def test_replay_openrouter_429_rate_limit_cassette() -> None:
     cassette_file = CASSETTES_DIR / "openrouter_429_rate_limit.json"
     transport = AsyncCassetteTransport(cassette_file, mode="replay")
 
+    # Match the pre-extra_body request signature recorded in the hash-chained cassette.
+    openrouter_cfg = cfg.providers["openrouter"].model_copy(update={"extra_body": {}})
     async with httpx.AsyncClient(transport=transport) as client:
         rec = await probe_provider(
             client=client,
             provider="openrouter",
-            cfg=cfg.providers["openrouter"],
+            cfg=openrouter_cfg,
             settings=cfg.probe,
             api_key="replay-placeholder-key",
             scheduled_for_utc=datetime(2026, 12, 20, 12, 0, tzinfo=UTC),

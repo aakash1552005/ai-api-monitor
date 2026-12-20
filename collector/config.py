@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field
@@ -31,6 +31,7 @@ class ProviderConfig(BaseModel):
     env_key: str
     list_price_input_per_1m: float = Field(ge=0.0)
     list_price_output_per_1m: float = Field(ge=0.0)
+    extra_body: dict[str, Any] = Field(default_factory=dict)
 
     def build_url(self) -> str:
         """Render the endpoint URL without embedding API keys in the query string."""

@@ -25,11 +25,13 @@ providers:
   groq:
     display_name: "Groq"
     protocol: "openai_sse"
-    model_id: "llama-3.3-70b-versatile"
+    model_id: "qwen/qwen3.8-27b"
     endpoint_template: "https://api.groq.com/openai/v1/chat/completions"
     env_key: "GROQ_API_KEY"
-    list_price_input_per_1m: 0.59
-    list_price_output_per_1m: 0.79
+    list_price_input_per_1m: 0.80
+    list_price_output_per_1m: 4.00
+    extra_body:
+      reasoning_effort: "none"
 
   openrouter:
     display_name: "OpenRouter"
@@ -39,3 +41,7 @@ providers:
     env_key: "OPENROUTER_API_KEY"
     list_price_input_per_1m: 0.00
     list_price_output_per_1m: 0.00
+    extra_body:
+      reasoning:
+        enabled: false
+        exclude: true

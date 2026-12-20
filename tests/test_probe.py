@@ -11,7 +11,7 @@ import pytest
 
 from collector.config import load_config
 from collector.models import Outcome, build_probe_run_id
-from collector.probe import probe_provider
+from collector.probe import build_request_spec, probe_provider
 from collector.validator import validate_probe_json
 
 
@@ -182,3 +182,14 @@ def test_probe_run_id_is_deterministic() -> None:
     assert build_probe_run_id(ts, "groq", "llama-3.1-8b-instant") != build_probe_run_id(
         ts, "gemini", "llama-3.1-8b-instant"
     )
+
+
+def test_build_request_spec_merges_provider_extra_body() -> None:
+    cfg = load_config("models.yaml")
+
+    _, _, groq_body = build_request_spec("groq", cfg.providers["groq"], cfg.probe, "k-groq")
+    assert groq_body["model"] == "qwen/qwen3.8-27b"
+    assert groq_body["reasoning_effort"] == "none"
+
+    _, _, or_body = build_request_spec("openrouter", cfg.providers["openrouter"], cfg.probe, "k-or")
+    assert or_body["reasoning"] == {"enabled": False, "exclude": True}

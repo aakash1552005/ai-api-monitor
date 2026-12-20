@@ -49,26 +49,28 @@ def build_request_spec(
                 "maxOutputTokens": settings.max_tokens,
             },
         }
-        return url, headers, body
+    else:
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        }
+        if provider == "openrouter":
+            headers["HTTP-Referer"] = "https://github.com/aakash1552005/ai-api-monitor"
+            headers["X-Title"] = "AI API Monitor"
 
-    headers = {
-        "Content-Type": "application/json",
-        "Authorization": f"Bearer {api_key}",
-    }
-    if provider == "openrouter":
-        headers["HTTP-Referer"] = "https://github.com/aakash1552005/ai-api-monitor"
-        headers["X-Title"] = "AI API Monitor"
+        body = {
+            "model": cfg.model_id,
+            "stream": True,
+            "temperature": settings.temperature,
+            "max_tokens": settings.max_tokens,
+            "messages": [
+                {"role": "system", "content": settings.system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
 
-    body = {
-        "model": cfg.model_id,
-        "stream": True,
-        "temperature": settings.temperature,
-        "max_tokens": settings.max_tokens,
-        "messages": [
-            {"role": "system", "content": settings.system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
-    }
+    if cfg.extra_body:
+        body.update(cfg.extra_body)
     return url, headers, body
 
 
