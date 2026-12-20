@@ -19,6 +19,8 @@ class ParsedSSEDelta:
     text: str
     resolved_model_id: str | None = None
     is_done: bool = False
+    error_code: int | None = None
+    error_message: str | None = None
 
 
 def _extract_openai_delta(payload: dict[str, Any]) -> ParsedSSEDelta:
@@ -87,6 +89,13 @@ def parse_sse_line(
     payload = json.loads(data_str)
     if not isinstance(payload, dict):
         return None
+    err_obj = payload.get("error")
+    if isinstance(err_obj, dict):
+        raw_code = err_obj.get("code")
+        err_code = int(raw_code) if isinstance(raw_code, int) else None
+        raw_msg = err_obj.get("message")
+        err_msg = str(raw_msg) if raw_msg is not None else "Upstream SSE error"
+        return ParsedSSEDelta(text="", error_code=err_code, error_message=err_msg)
     extractor = _PROTOCOL_EXTRACTORS[protocol]
     return extractor(payload)
 
@@ -106,11 +115,20 @@ class SSEStreamAccumulator:
         self.first_token_time_s: float | None = None
         self.resolved_model_id: str | None = None
         self.chunks: list[str] = []
+        self.raw_lines: list[str] = []
+        self.raw_chars: int = 0
+        self.stream_error_code: int | None = None
+        self.stream_error_message: str | None = None
         self.sse_events_seen: int = 0
         self.parse_errors: int = 0
 
     def feed_line(self, raw_line: str) -> bool:
         """Consume one SSE line; returns True if [DONE] sentinel was observed."""
+        if raw_line.strip() and self.raw_chars < 4096:
+            snippet = raw_line[: 4096 - self.raw_chars]
+            self.raw_lines.append(snippet)
+            self.raw_chars += len(snippet) + 1
+
         try:
             delta = parse_sse_line(raw_line, self.protocol)
         except json.JSONDecodeError:
@@ -121,6 +139,9 @@ class SSEStreamAccumulator:
             return False
 
         self.sse_events_seen += 1
+        if delta.error_message and self.stream_error_message is None:
+            self.stream_error_code = delta.error_code
+            self.stream_error_message = delta.error_message
         if delta.resolved_model_id and not self.resolved_model_id:
             self.resolved_model_id = delta.resolved_model_id
         if delta.is_done:
@@ -131,6 +152,11 @@ class SSEStreamAccumulator:
                 self.first_token_time_s = self.clock()
             self.chunks.append(delta.text)
         return False
+
+    @property
+    def raw_excerpt(self) -> str:
+        """Return bounded raw SSE frames for scrubbed failure artifact debugging."""
+        return "\n".join(self.raw_lines)
 
     @property
     def text(self) -> str:

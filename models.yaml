@@ -25,11 +25,11 @@ providers:
   groq:
     display_name: "Groq"
     protocol: "openai_sse"
-    model_id: "llama-3.1-8b-instant"
+    model_id: "llama-3.3-70b-versatile"
     endpoint_template: "https://api.groq.com/openai/v1/chat/completions"
     env_key: "GROQ_API_KEY"
-    list_price_input_per_1m: 0.05
-    list_price_output_per_1m: 0.08
+    list_price_input_per_1m: 0.59
+    list_price_output_per_1m: 0.79
 
   openrouter:
     display_name: "OpenRouter"

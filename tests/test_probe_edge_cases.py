@@ -131,3 +131,34 @@ async def test_cli_live_mode_requires_provider_api_keys(
             skip_db=True,
             dry_run=False,
         )
+
+
+@pytest.mark.asyncio
+async def test_sse_midstream_error_writes_raw_excerpt_and_classifies_429(tmp_path: Path) -> None:
+    cfg = load_config("models.yaml")
+
+    def handler(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={"Content-Type": "text/event-stream"},
+            text='data: {"error":{"message":"Upstream rate limit exceeded","code":429}}\n\n',
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        rec = await probe_provider(
+            client=client,
+            provider="openrouter",
+            cfg=cfg.providers["openrouter"],
+            settings=cfg.probe,
+            api_key="sk-or-v1-dummy12345678901234567890",  # gitleaks:allow
+            scheduled_for_utc=datetime(2026, 12, 20, 19, 0, tzinfo=UTC),
+            artifact_dir=tmp_path,
+            clock=_clock_gen(),
+        )
+
+    assert rec.outcome == Outcome.RATE_LIMITED_429
+    assert rec.http_status == 429
+    assert rec.schema_error is not None and "Upstream rate limit exceeded" in rec.schema_error
+    files = list(tmp_path.glob("*.json"))
+    assert len(files) == 1
+    assert "Upstream rate limit exceeded" in files[0].read_text(encoding="utf-8")

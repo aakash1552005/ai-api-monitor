@@ -73,3 +73,12 @@ def test_sse_accumulator_counts_malformed_json_gracefully() -> None:
     assert acc.feed_line("data: {broken-json") is False
     assert acc.parse_errors == 1
     assert acc.ttft_ms is None
+
+
+def test_openai_sse_captures_midstream_error_payload() -> None:
+    acc = SSEStreamAccumulator(protocol="openai_sse", start_time_s=0.0, clock=lambda: 0.1)
+    err_chunk = json.dumps({"error": {"message": "Key limit exceeded", "code": 402}})
+    assert acc.feed_line(f"data: {err_chunk}") is False
+    assert acc.stream_error_code == 402
+    assert acc.stream_error_message == "Key limit exceeded"
+    assert "Key limit exceeded" in acc.raw_excerpt

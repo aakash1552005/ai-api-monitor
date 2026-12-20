@@ -207,6 +207,18 @@ async def probe_provider(
                 raw_text = acc.text
                 json_ok, schema_err = validate_probe_json(raw_text)
                 outcome = Outcome.OK if json_ok else Outcome.SCHEMA_INVALID
+                reported_http_status = http_status
+                if not json_ok and acc.stream_error_message:
+                    stream_outcome = (
+                        classify_http_status(acc.stream_error_code)
+                        if acc.stream_error_code is not None
+                        else None
+                    )
+                    if stream_outcome is not None:
+                        outcome = stream_outcome
+                        reported_http_status = acc.stream_error_code or http_status
+                    code_part = f" {acc.stream_error_code}" if acc.stream_error_code else ""
+                    schema_err = f"SSE error{code_part}: {acc.stream_error_message[:300]}"
                 rec = ProbeRunRecord(
                     probe_run_id=probe_run_id,
                     scheduled_for_utc=scheduled_for_utc,
@@ -216,18 +228,22 @@ async def probe_provider(
                     resolved_model_id=acc.resolved_model_id or cfg.model_id,
                     runner_region=runner_region,
                     outcome=outcome,
-                    http_status=http_status,
+                    http_status=reported_http_status,
                     retry_after_sec=None,
                     edge_ttfb_ms=edge_ttfb_ms,
                     ttft_ms=acc.ttft_ms,
                     total_ms=total_ms,
                     json_valid=json_ok,
                     schema_error=schema_err,
-                    payload_sha256=_sha256_or_none(raw_text),
+                    payload_sha256=_sha256_or_none(raw_text or acc.raw_excerpt),
                 )
                 if outcome != Outcome.OK:
                     _write_sanitized_artifact(
-                        artifact_dir, rec, resp_headers_dict, raw_text, secrets_to_scrub
+                        artifact_dir,
+                        rec,
+                        resp_headers_dict,
+                        raw_text or acc.raw_excerpt,
+                        secrets_to_scrub,
                     )
                 return rec
 
