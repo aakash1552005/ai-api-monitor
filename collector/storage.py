@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, Literal
 
 import psycopg
@@ -25,6 +26,30 @@ from collector.models import (
 from detector.latency import build_anomaly_incidents, detect_latency_anomalies
 
 ProviderName = Literal["gemini", "groq", "openrouter"]
+
+_CASSETTE_BY_INCIDENT: dict[tuple[str, Outcome], str] = {
+    ("openrouter", Outcome.RATE_LIMITED_429): "openrouter_429_rate_limit.json",
+    ("openrouter", Outcome.SCHEMA_INVALID): "openrouter_200_reasoning_cutoff.json",
+    ("groq", Outcome.MODEL_RETIRED_404): "groq_404_model_retired.json",
+    ("gemini", Outcome.SCHEMA_INVALID): "gemini_200_malformed_json.json",
+    ("gemini", Outcome.MODEL_RETIRED_404): "gemini_404_model_retired.json",
+}
+
+
+def _resolve_cassette_proof(
+    provider: str,
+    outcome: Outcome,
+    cassettes_dir: Path | None,
+) -> str | None:
+    """Return repository-relative cassette path when an incident has a committed replay tape."""
+    filename = _CASSETTE_BY_INCIDENT.get((provider, outcome))
+    if not filename:
+        return None
+    root = cassettes_dir if cassettes_dir is not None else Path("tests/cassettes")
+    if (root / filename).is_file():
+        return f"tests/cassettes/{filename}"
+    return None
+
 
 _INSERT_PROBE_SQL = """
 INSERT INTO probe_runs (
@@ -187,6 +212,7 @@ def build_snapshot_from_records(
     cassettes_ci_passing: int = 0,
     featured_ready: bool = False,
     vantage_point: str = "GitHub Actions runner",
+    cassettes_dir: Path | None = None,
 ) -> PublicSnapshot:
     """Build deterministic schema-validated public latest.json payload from records."""
     now_utc = generated_at or datetime.now(UTC)
@@ -281,7 +307,7 @@ def build_snapshot_from_records(
             else ("grey" if r.outcome == Outcome.MODEL_RETIRED_404 else "red"),
             headline=OUTCOME_TO_UI[r.outcome].headline,
             system_action=OUTCOME_TO_UI[r.outcome].system_action,
-            cassette_test_path=None,
+            cassette_test_path=_resolve_cassette_proof(r.provider, r.outcome, cassettes_dir),
             ci_replay_passing=None,
         )
         for r in ordered_desc

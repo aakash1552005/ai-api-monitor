@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Live Dashboard
+    url: https://ai-api-monitor.pages.dev/
+    about: Inspect live hourly probe outcomes and network vs. model TTFT telemetry.
+  - name: Security Vulnerability Disclosure
+    url: https://github.com/aakash1552005/ai-api-monitor/security/advisories/new
+    about: Report potential credential leaks or Cloudflare perimeter issues privately.

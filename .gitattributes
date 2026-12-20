@@ -1,0 +1,5 @@
+# Enforce consistent LF line endings across Windows dev environments and Ubuntu CI runners.
+* text=auto eol=lf
+
+# Preserve exact byte integrity of signed rerunner SHA-256 hash-chained cassettes.
+/tests/cassettes/*.json -text

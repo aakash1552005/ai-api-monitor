@@ -108,6 +108,7 @@ async def run_collection(
         cassettes_ci_passing=cassettes_count,
         featured_ready=Path("dashboard/data/featured.json").exists(),
         vantage_point=f"GitHub Actions runner ({region})",
+        cassettes_dir=cassettes_dir,
     )
 
     out_snapshot.parent.mkdir(parents=True, exist_ok=True)

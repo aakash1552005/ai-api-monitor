@@ -1,0 +1,25 @@
+name: Bug Report
+description: Report an unexpected probe classification, storage error, or dashboard UI defect
+labels: ["bug"]
+body:
+  - type: input
+    id: component
+    attributes:
+      label: Affected Component
+      description: e.g., collector/sse.py, detector/latency.py, dashboard/app.js, functions/api/latest.json.js
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: Clear summary of observed behavior vs. expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction Steps or Test Case
+      description: Relevant pytest / node command, sanitized payload snippet, or screenshot.
+    validations:
+      required: true

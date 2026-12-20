@@ -61,6 +61,18 @@ def test_retired_404_excluded_from_24h_success_denominator() -> None:
     assert gemini_card.total_24h_eligible == 1  # 404 is excluded from denominator
     assert snapshot.counters.problem_calls == 1
     assert snapshot.counters.probes_logged == 2
+    assert (
+        snapshot.what_it_caught[0].cassette_test_path
+        == "tests/cassettes/gemini_404_model_retired.json"
+    )
+
+    isolated = build_snapshot_from_records(
+        records_desc=records,
+        providers_cfg=cfg.providers,
+        generated_at=now,
+        cassettes_dir=Path("tests/__missing_dir__"),
+    )
+    assert isolated.what_it_caught[0].cassette_test_path is None
 
 
 @pytest.mark.asyncio

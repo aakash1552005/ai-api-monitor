@@ -3,6 +3,21 @@ name = "ai-api-monitor"
 version = "0.1.0"
 description = "Live AI API reliability, network-vs-inference timing, and structured-output validity monitor"
 readme = "README.md"
+license = "Apache-2.0"
+authors = [
+    { name = "Aakash S S", email = "aakash1552005@gmail.com" },
+]
+keywords = ["llm", "observability", "reliability", "latency", "sse", "cloudflare-pages", "rerunner"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
 requires-python = ">=3.11"
 dependencies = [
     "httpx[http2]>=0.28.1",
@@ -10,6 +25,12 @@ dependencies = [
     "pydantic>=2.10.0",
     "pyyaml>=6.0.2",
 ]
+
+[project.urls]
+Homepage = "https://ai-api-monitor.pages.dev/"
+Repository = "https://github.com/aakash1552005/ai-api-monitor"
+Issues = "https://github.com/aakash1552005/ai-api-monitor/issues"
+Changelog = "https://github.com/aakash1552005/ai-api-monitor/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [

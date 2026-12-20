@@ -1,0 +1,28 @@
+name: Provider Drift / Model Retirement
+description: Report a retired model (HTTP 404), reasoning cutoff, or free-tier quota change in models.yaml
+labels: ["provider-drift"]
+body:
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Provider
+      options:
+        - gemini
+        - groq
+        - openrouter
+    validations:
+      required: true
+  - type: input
+    id: model_id
+    attributes:
+      label: Affected Model ID
+      description: Exact model identifier from models.yaml
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized Incident Summary
+      description: HTTP status, outcome enum (e.g., MODEL_RETIRED_404, SCHEMA_INVALID), and suggested replacement model. Remember never to include API keys or tokens.
+    validations:
+      required: true
