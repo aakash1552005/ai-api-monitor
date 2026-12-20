@@ -1,0 +1,11 @@
+title = "AI API Monitor Gitleaks Policy"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow SHA-256 64-char hex digests inside signed test cassettes only"
+condition = "AND"
+paths = ['''^tests/cassettes/.*\.json$''']
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{64}$''']

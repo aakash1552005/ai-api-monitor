@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan repository for leaked secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: uv sync --all-groups
+
+      - name: Lint and format check (ruff)
+        run: |
+          uv run ruff check collector detector tests
+          uv run ruff format --check collector detector tests
+
+      - name: Static type check (mypy)
+        run: uv run mypy collector detector
+
+      - name: Verify signed failure cassettes (rerunner doctor)
+        run: uv run rerunner doctor tests/cassettes/*.json
+
+      - name: Run unit tests, coverage gate, and dry-run check
+        run: |
+          uv run pytest -v --cov=collector --cov=detector --cov-fail-under=85
+          uv run python -m collector.cli --dry-run --out-snapshot /tmp/latest.json
+
+      - name: Run Cloudflare edge function unit tests
+        run: node --test tests/test_edge_function.mjs

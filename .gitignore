@@ -1,0 +1,25 @@
+# Python & uv
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local secrets & raw failure artifacts (never commit!)
+.env
+.env.*
+!.env.example
+failure_artifacts/
+*.local.json
+
+# Local machine install-state paths
+.agents/ecc-install-state.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>AI API Monitor — Live Reliability &amp; Latency Telemetry</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <meta name="description" content="Hourly mystery shopper probing Gemini, Groq, and OpenRouter APIs for network vs. model first-token latency, throttling, and structured JSON validity.">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/vendor/chart.umd.min.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to telemetry</a>
+
+  <div class="container">
+    <!-- 1. Header & Live Pill -->
+    <header class="site-header">
+      <div class="header-top">
+        <div>
+          <div class="title-row">
+            <h1>AI API Monitor</h1>
+            <span id="live-pill" class="status-pill tone-grey" role="status" aria-live="polite">
+              <span class="pill-dot" aria-hidden="true"></span>
+              <span id="live-pill-text">Loading snapshot...</span>
+            </span>
+          </div>
+          <p class="subtitle">
+            A mystery shopper for AI APIs. Checks Gemini, Groq, and OpenRouter every hour.
+          </p>
+        </div>
+
+        <nav class="header-links" aria-label="Project links">
+          <a href="https://github.com/aakash1552005/ai-api-monitor" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/aakash1552005/ai-api-monitor/blob/main/FINDINGS.md" target="_blank" rel="noopener noreferrer">Findings</a>
+          <a href="#engineers-section" id="jump-methodology">Method</a>
+        </nav>
+      </div>
+
+      <div class="header-controls">
+        <div class="tab-group" role="tablist" aria-label="Dataset view">
+          <button id="tab-live" class="tab-btn active" role="tab" aria-selected="true" type="button">
+            Live
+          </button>
+          <button id="tab-featured" class="tab-btn" role="tab" aria-selected="false" type="button" disabled title="Unlocks after the 14-day live baseline is frozen">
+            Featured 14-day report
+          </button>
+        </div>
+        <span id="snapshot-meta" class="meta-note"></span>
+      </div>
+
+      <div id="fallback-banner" class="banner hidden" role="status"></div>
+    </header>
+
+    <main id="main-content">
+      <!-- 2. Provider Status Cards -->
+      <section aria-labelledby="heading-providers" class="section-block">
+        <div class="section-head">
+          <h2 id="heading-providers">Provider status</h2>
+          <p class="section-caption">Each square = one hourly probe (oldest to newest): green OK, amber rate-limited, red failed, grey retired/no data.</p>
+        </div>
+        <div id="provider-grid" class="provider-grid">
+          <div class="card skeleton" aria-hidden="true"></div>
+          <div class="card skeleton" aria-hidden="true"></div>
+          <div class="card skeleton" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <!-- 3. Headline Counters -->
+      <section aria-labelledby="heading-counters" class="section-block">
+        <h2 id="heading-counters">Headline counters</h2>
+        <div id="counters-grid" class="counters-grid">
+          <div class="counter-card skeleton" aria-hidden="true"></div>
+          <div class="counter-card skeleton" aria-hidden="true"></div>
+          <div class="counter-card skeleton" aria-hidden="true"></div>
+          <div class="counter-card skeleton" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <!-- 4 & 5. Last 10 Probes + What It Caught -->
+      <div class="split-grid">
+        <section aria-labelledby="heading-probes" class="section-block">
+          <div class="section-head-inline">
+            <h2 id="heading-probes">Last 10 probes</h2>
+            <span class="hint-text">UTC · click row for details</span>
+          </div>
+          <div class="card table-card">
+            <table class="probes-table" id="probes-table">
+              <thead>
+                <tr>
+                  <th scope="col">Time</th>
+                  <th scope="col">Provider</th>
+                  <th scope="col">Result</th>
+                  <th scope="col" class="num">Network</th>
+                  <th scope="col" class="num">First token</th>
+                </tr>
+              </thead>
+              <tbody id="probes-tbody">
+                <tr><td colspan="5" class="empty-cell">Loading probe history...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="heading-caught" class="section-block">
+          <div class="section-head-inline">
+            <h2 id="heading-caught">What it caught</h2>
+            <span class="hint-text">Latest non-OK &amp; spike events</span>
+          </div>
+          <div id="incidents-list" class="incidents-list">
+            <div class="card empty-state">Waiting for telemetry...</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 6. What I Found -->
+      <section aria-labelledby="heading-findings" class="section-block">
+        <h2 id="heading-findings">What I found</h2>
+        <div class="card findings-card" id="findings-card">
+          <p class="findings-pending">
+            Collecting initial live telemetry. Three concrete query-backed findings (throttling %, broken-JSON rate under HTTP 200, and edge-network vs. first-token share) will be written manually once <strong>14 full days (~1,000+ probes)</strong> are frozen.
+          </p>
+          <p class="findings-meta">
+            Audited manually in <a href="https://github.com/aakash1552005/ai-api-monitor/blob/main/FINDINGS.md" target="_blank" rel="noopener noreferrer">FINDINGS.md</a> — never auto-generated by an LLM.
+          </p>
+        </div>
+      </section>
+
+      <!-- 7. For Engineers (Collapsed by Default) -->
+      <section id="engineers-section" aria-labelledby="heading-engineers" class="section-block">
+        <details id="engineers-panel" class="accordion">
+          <summary id="heading-engineers" class="accordion-summary">
+            <div class="accordion-title-group">
+              <span class="accordion-title">For engineers</span>
+              <span class="accordion-sub">Network vs. model timing, MAD anomaly bands, daily outcome mix, cron lag, method &amp; limits</span>
+            </div>
+            <svg class="chevron" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+              <path d="M6 8l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </summary>
+
+          <div class="accordion-body">
+            <div class="chart-toolbar">
+              <div class="range-group" role="group" aria-label="Chart time range">
+                <button type="button" class="range-btn active" data-range="24h" aria-pressed="true">24 h</button>
+                <button type="button" class="range-btn" data-range="7d" aria-pressed="false">7 d</button>
+                <button type="button" class="range-btn" data-range="all" aria-pressed="false">All</button>
+              </div>
+              <div class="data-links">
+                <a href="/api/latest.json" target="_blank" rel="noopener noreferrer">Raw snapshot JSON</a>
+                <a href="https://github.com/aakash1552005/ai-api-monitor/tree/main/migrations" target="_blank" rel="noopener noreferrer">SQL schema</a>
+                <a href="https://github.com/aakash1552005/ai-api-monitor/actions" target="_blank" rel="noopener noreferrer">CI &amp; Cron runs</a>
+              </div>
+            </div>
+
+            <div id="charts-gate" class="card empty-state hidden"></div>
+
+            <div id="charts-grid" class="charts-grid">
+              <div class="card chart-card">
+                <h3>First-Token Latency by Provider vs. Edge Network (ms)</h3>
+                <div class="chart-wrap"><canvas id="chart-split" role="img" aria-label="Time series comparing edge network TTFB and per-provider first-token TTFT in milliseconds"></canvas></div>
+              </div>
+              <div class="card chart-card">
+                <div class="chart-head">
+                  <h3>Rolling Median &amp; Floored MAD Bands</h3>
+                  <div class="mini-tabs" role="group" aria-label="Anomaly chart provider filter">
+                    <button type="button" class="band-btn" data-provider="gemini" aria-pressed="false">Gemini</button>
+                    <button type="button" class="band-btn active" data-provider="groq" aria-pressed="true">Groq</button>
+                    <button type="button" class="band-btn" data-provider="openrouter" aria-pressed="false">OpenRouter</button>
+                  </div>
+                </div>
+                <div class="chart-wrap"><canvas id="chart-bands" role="img" aria-label="Time series showing single-provider OK latency alongside rolling median and floored MAD threshold band"></canvas></div>
+              </div>
+              <div class="card chart-card">
+                <h3>Daily Outcome Mix Across Probes</h3>
+                <div class="chart-wrap"><canvas id="chart-outcomes" role="img" aria-label="Stacked bar chart of daily OK, 429 rate-limited, and failing outcomes"></canvas></div>
+              </div>
+              <div class="card chart-card">
+                <h3>GitHub Scheduler Lag per Hourly Run (Observed - Scheduled, sec)</h3>
+                <div class="chart-wrap"><canvas id="chart-lag" role="img" aria-label="Bar chart of GitHub Actions cron scheduler lag per hourly run in seconds"></canvas></div>
+              </div>
+            </div>
+
+            <aside class="card method-card" aria-label="Methodology and known limits">
+              <h3>Method &amp; known limits</h3>
+              <ul>
+                <li><strong>Vantage point:</strong> Measured from GitHub Actions runner regions (<span id="vantage-label">pending</span>), not residential end-user ISPs.</li>
+                <li><strong>Cadence &amp; payload:</strong> Hourly streaming JSON probes under 120 tokens (<code>temperature=0</code>); <code>edge_ttfb_ms</code> captures headers arrival and <code>ttft_ms</code> triggers on first visible content delta.</li>
+                <li><strong>Statistical exclusions:</strong> HTTP <code>429</code> throttling and <code>404</code> retired models are excluded from latency baselines; anomaly detector requires <code>baseline_n &gt;= 24</code>, floors <code>effective_mad = max(mad, 25 ms)</code>, and checks <code>z_mod &gt; 3.5</code> with absolute delta <code>&gt; max(150 ms, 0.5 * median)</code>.</li>
+                <li><strong>Scope boundaries:</strong> Detector thresholds were verified on synthetic fault injections; 24 probes/day/provider catches outages and gross breaks, not subtle quality drift. <code>429</code> means rate-limiting, not provider downtime.</li>
+                <li><strong>Failure replay:</strong> Offline CI replays curated <code>rerunner</code> failure bodies (<code>429</code>, <code>404</code>, malformed JSON) cleanly; timing spikes are tested statistically rather than replayed by cassettes.</li>
+              </ul>
+            </aside>
+          </div>
+        </details>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Free-tier inference APIs checked hourly from GitHub Actions · Hosted on Cloudflare Pages ($0 · zero inline scripts · system theme)</p>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "name": "ai-api-monitor",
+  "compatibility_date": "2026-12-20",
+  "pages_build_output_dir": "./dashboard"
+}

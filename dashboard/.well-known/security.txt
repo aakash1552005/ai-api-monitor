@@ -1,0 +1,3 @@
+Contact: https://github.com/aakash1552005/ai-api-monitor/security/advisories
+Preferred-Languages: en
+Canonical: https://github.com/aakash1552005/ai-api-monitor/blob/main/dashboard/.well-known/security.txt

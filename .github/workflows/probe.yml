@@ -1,0 +1,66 @@
+name: Hourly API Probe
+
+on:
+  schedule:
+    # Run off top-of-hour (:11) to reduce peak GitHub Actions scheduler contention
+    - cron: "11 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: probe-collector
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install runtime dependencies
+        run: uv sync --no-dev
+
+      - name: Execute hourly provider probes and rebuild snapshot
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          uv run python -m collector.cli --out-snapshot /tmp/latest.json --artifacts-dir /tmp/failure_artifacts
+
+      - name: Upload sanitized failure payloads as private workflow artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-artifacts-${{ github.run_id }}
+          path: /tmp/failure_artifacts
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Publish latest.json to dedicated data branch (0 Cloudflare Pages builds on main)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch origin data:data
+            git checkout data
+          else
+            git checkout --orphan data
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+          cp /tmp/latest.json latest.json
+          git add latest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(data): update hourly snapshot [skip ci]"
+            git push origin data
+          fi

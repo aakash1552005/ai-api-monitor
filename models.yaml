@@ -1,0 +1,41 @@
+# Config-driven model catalog for AI API Monitor.
+# Models rotate or retire frequently on free tiers; HTTP 404 from any provider
+# classifies cleanly as MODEL_RETIRED_404 without crashing the hourly collector.
+
+probe:
+  max_tokens: 48
+  temperature: 0.0
+  request_timeout_sec: 20.0
+  max_429_retries: 0
+  max_network_retries: 1
+  system_prompt: "Return ONLY a valid single-line JSON object matching the schema. No markdown fences, no commentary."
+  user_prompt: 'Respond with exactly {"ok": true, "provider": "<name>", "ping": 1}'
+
+providers:
+  gemini:
+    display_name: "Gemini"
+    protocol: "gemini_sse"
+    model_id: "gemini-3.5-flash-lite"
+    endpoint_template: "https://generativelanguage.googleapis.com/v1beta/models/{model_id}:streamGenerateContent?alt=sse"
+    env_key: "GEMINI_API_KEY"
+    # List-price reference USD per 1M tokens (labeled "at list price" in public UI/reports)
+    list_price_input_per_1m: 0.10
+    list_price_output_per_1m: 0.40
+
+  groq:
+    display_name: "Groq"
+    protocol: "openai_sse"
+    model_id: "llama-3.1-8b-instant"
+    endpoint_template: "https://api.groq.com/openai/v1/chat/completions"
+    env_key: "GROQ_API_KEY"
+    list_price_input_per_1m: 0.05
+    list_price_output_per_1m: 0.08
+
+  openrouter:
+    display_name: "OpenRouter"
+    protocol: "openai_sse"
+    model_id: "nvidia/nemotron-3.5-lightning:free"
+    endpoint_template: "https://openrouter.ai/api/v1/chat/completions"
+    env_key: "OPENROUTER_API_KEY"
+    list_price_input_per_1m: 0.00
+    list_price_output_per_1m: 0.00
