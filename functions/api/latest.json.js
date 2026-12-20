@@ -9,16 +9,28 @@ const MAX_BYTES = 1048576;
 const UPSTREAM_TIMEOUT_MS = 4000;
 const REPO_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
-function errorResponse(code, status = 502) {
-  return new Response(JSON.stringify({ error: code }), {
+const SECURITY_HEADERS = {
+  "Content-Type": "application/json; charset=utf-8",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+  "X-Robots-Tag": "noindex",
+};
+
+function jsonResponse(payload, status, cacheControl) {
+  return new Response(JSON.stringify(payload), {
     status,
     headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-      "X-Robots-Tag": "noindex",
+      ...SECURITY_HEADERS,
+      "Cache-Control": cacheControl,
     },
   });
+}
+
+function errorResponse(code, status = 502) {
+  return jsonResponse({ error: code }, status, "no-store");
 }
 
 export async function onRequestGet({ env }) {
@@ -86,13 +98,5 @@ export async function onRequestGet({ env }) {
     return errorResponse("upstream_invalid_schema", 502);
   }
 
-  return new Response(JSON.stringify(parsed), {
-    status: 200,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
-      "X-Content-Type-Options": "nosniff",
-      "X-Robots-Tag": "noindex",
-    },
-  });
+  return jsonResponse(parsed, 200, "public, max-age=60, stale-while-revalidate=300");
 }

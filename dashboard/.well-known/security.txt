@@ -1,3 +1,4 @@
 Contact: https://github.com/aakash1552005/ai-api-monitor/security/advisories
+Expires: 2027-12-20T00:00:00Z
 Preferred-Languages: en
 Canonical: https://github.com/aakash1552005/ai-api-monitor/blob/main/dashboard/.well-known/security.txt

@@ -43,6 +43,9 @@ test("valid upstream snapshot returns same-origin JSON with safe caching and no 
     assert.equal(res.status, 200);
     assert.equal(res.headers.get("Content-Type"), "application/json; charset=utf-8");
     assert.equal(res.headers.get("X-Content-Type-Options"), "nosniff");
+    assert.equal(res.headers.get("X-Frame-Options"), "DENY");
+    assert.match(res.headers.get("Strict-Transport-Security") || "", /max-age=31536000/);
+    assert.match(res.headers.get("Content-Security-Policy") || "", /default-src 'none'/);
     assert.equal(res.headers.get("Cache-Control"), "public, max-age=60, stale-while-revalidate=300");
     assert.equal(res.headers.get("Access-Control-Allow-Origin"), null);
 
@@ -126,7 +129,18 @@ test("Cloudflare _routes.json and _headers enforce quota isolation and strict CS
   assert.match(headersRaw, /X-Content-Type-Options:\s*nosniff/);
   assert.match(headersRaw, /script-src\s+'self'/);
   assert.match(headersRaw, /connect-src\s+'self'/);
+  assert.match(headersRaw, /object-src\s+'none'/);
+  assert.match(headersRaw, /base-uri\s+'self'/);
+  assert.match(headersRaw, /form-action\s+'none'/);
   assert.match(headersRaw, /frame-ancestors\s+'none'/);
+
+  const notFoundHtml = fs.readFileSync(path.join(ROOT, "dashboard", "404.html"), "utf8");
+  assert.doesNotMatch(notFoundHtml, /style\s*=/i);
+  assert.doesNotMatch(notFoundHtml, /<script/i);
+
+  const secTxt = fs.readFileSync(path.join(ROOT, "dashboard", ".well-known", "security.txt"), "utf8");
+  assert.match(secTxt, /Contact:\s*https:\/\//);
+  assert.match(secTxt, /Expires:\s*20\d{2}-\d{2}-\d{2}T/);
 });
 
 test("dashboard HTML/JS satisfy strict CSP, XSS-safe DOM, and matching element IDs", () => {
