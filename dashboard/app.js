@@ -152,7 +152,7 @@
         metrics.appendChild(box);
       };
 
-      addMetric("Network", formatMs(p.edge_ttfb_ms), "edge_ttfb_ms until HTTP response headers arrive");
+      addMetric("Headers", formatMs(p.edge_ttfb_ms), "edge_ttfb_ms until HTTP response headers arrive");
       addMetric("First token", formatMs(p.ttft_ms), "ttft_ms until first visible output token delta");
       const okRatio = p.total_24h_eligible > 0 ? `${p.ok_24h_count}/${p.total_24h_eligible}` : "--";
       addMetric(

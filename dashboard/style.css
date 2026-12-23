@@ -1,41 +1,43 @@
 :root {
-  --bg: #f8fafc;
+  --bg: #f9f8f5;
   --surface: #ffffff;
-  --surface-subtle: #f1f5f9;
-  --border: #e2e8f0;
-  --text: #0f172a;
-  --text-muted: #475569;
-  --accent: #2563eb;
+  --surface-subtle: #f2f0ea;
+  --border: #e4e2da;
+  --text: #161614;
+  --text-muted: #5c5a54;
+  --accent: #161614;
+  --accent-link: #0f766e;
   --accent-contrast: #ffffff;
   --green: #15803d;
-  --green-bg: #dcfce7;
-  --amber: #b45309;
+  --green-bg: #e7f6ec;
+  --amber: #a16207;
   --amber-bg: #fef3c7;
   --red: #b91c1c;
   --red-bg: #fee2e2;
-  --grey: #475569;
-  --grey-bg: #e2e8f0;
-  --radius: 10px;
+  --grey: #57534e;
+  --grey-bg: #e7e5e4;
+  --radius: 8px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0b0f17;
-    --surface: #121824;
-    --surface-subtle: #192132;
-    --border: #273247;
-    --text: #f8fafc;
-    --text-muted: #94a3b8;
-    --accent: #3b82f6;
-    --accent-contrast: #0b0f17;
+    --bg: #121210;
+    --surface: #1a1a18;
+    --surface-subtle: #22221f;
+    --border: #2e2e2a;
+    --text: #f3f2ed;
+    --text-muted: #a3a199;
+    --accent: #f3f2ed;
+    --accent-link: #2dd4bf;
+    --accent-contrast: #121210;
     --green: #4ade80;
-    --green-bg: rgba(34, 197, 94, 0.16);
+    --green-bg: rgba(34, 197, 94, 0.14);
     --amber: #fbbf24;
-    --amber-bg: rgba(245, 158, 11, 0.16);
+    --amber-bg: rgba(245, 158, 11, 0.14);
     --red: #f87171;
-    --red-bg: rgba(239, 68, 68, 0.16);
-    --grey: #94a3b8;
-    --grey-bg: rgba(148, 163, 184, 0.16);
+    --red-bg: rgba(239, 68, 68, 0.14);
+    --grey: #a8a29e;
+    --grey-bg: rgba(168, 162, 158, 0.14);
   }
 }
 
@@ -75,13 +77,13 @@ body {
 }
 
 .container {
-  max-width: 1120px;
+  max-width: 980px;
   margin: 0 auto;
-  padding-top: 20px;
+  padding-top: 28px;
 }
 
 a {
-  color: var(--accent);
+  color: var(--accent-link);
   text-decoration: none;
 }
 
@@ -195,7 +197,7 @@ h3 {
 
 .tab-btn.active {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-contrast);
 }
 
 .tab-btn:disabled {
@@ -256,6 +258,47 @@ h3 {
   font-size: 0.875rem;
   font-weight: 500;
   border: 1px solid var(--border);
+}
+
+.brief-strip {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-bottom: 22px;
+  padding: 14px 16px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+@media (min-width: 760px) {
+  .brief-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+.brief-item strong {
+  display: block;
+  font-size: 0.8125rem;
+  margin-bottom: 2px;
+}
+
+.brief-item span {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.findings-list {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  font-size: 0.875rem;
+  color: var(--text);
+}
+
+.findings-list li + li {
+  margin-top: 6px;
 }
 
 .hidden {
@@ -646,7 +689,7 @@ details[open] .chevron {
 
 .range-btn.active {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-contrast);
   border-color: var(--accent);
 }
 
@@ -707,7 +750,7 @@ details[open] .chevron {
 
 .band-btn.active {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-contrast);
   border-color: var(--accent);
 }
 
