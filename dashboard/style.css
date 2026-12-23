@@ -56,7 +56,7 @@ html {
 
 body {
   margin: 0;
-  padding: 0 16px 40px;
+  padding: 0 24px 32px;
 }
 
 .skip-link {
@@ -77,9 +77,9 @@ body {
 }
 
 .container {
-  max-width: 980px;
+  max-width: 1400px;
   margin: 0 auto;
-  padding-top: 28px;
+  padding-top: 20px;
 }
 
 a {
@@ -98,7 +98,7 @@ a:hover {
 
 /* Header & Live Pill */
 .site-header {
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 
 .header-top {
@@ -264,8 +264,8 @@ h3 {
   display: grid;
   grid-template-columns: 1fr;
   gap: 10px;
-  margin-bottom: 22px;
-  padding: 14px 16px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -307,7 +307,7 @@ h3 {
 
 /* Sections & Cards */
 .section-block {
-  margin-bottom: 22px;
+  margin-bottom: 16px;
 }
 
 .section-head {
@@ -469,7 +469,7 @@ h3 {
 
 @media (min-width: 920px) {
   .split-grid {
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
     align-items: start;
   }
 }
@@ -710,6 +710,12 @@ details[open] .chevron {
 @media (min-width: 840px) {
   .charts-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1120px) {
+  .charts-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
