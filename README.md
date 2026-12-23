@@ -2,7 +2,7 @@
 
 # AI API Monitor
 
-**Production-grade reliability, edge-vs-inference latency, and structured-output drift telemetry for hosted LLM APIs — running unattended on a $0 serverless stack.**
+**Production-grade reliability, response-header vs. first-token latency, and structured-output drift telemetry for hosted LLM APIs — running unattended on a $0 serverless stack.**
 
 [![CI](https://github.com/aakash1552005/ai-api-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/aakash1552005/ai-api-monitor/actions/workflows/ci.yml)
 [![Hourly API Probe](https://github.com/aakash1552005/ai-api-monitor/actions/workflows/probe.yml/badge.svg)](https://github.com/aakash1552005/ai-api-monitor/actions/workflows/probe.yml)
@@ -15,7 +15,7 @@
 
 [**Live Dashboard**](https://ai-api-monitor.pages.dev/) · [**JSON Telemetry API**](https://ai-api-monitor.pages.dev/api/latest.json) · [**Architecture**](docs/architecture.md) · [**Methodology**](docs/methodology.md) · [**Findings Log**](FINDINGS.md)
 
-*Hourly HTTP/2 streaming "mystery shopper" across Google Gemini, Groq, and OpenRouter — separating network edge time from model first-token time, rejecting silent HTTP 200 JSON corruption, and turning live production failures into tamper-evident SHA-256 CI regression cassettes.*
+*Scheduled HTTP/2 streaming "mystery shopper" across Google Gemini, Groq, and OpenRouter — separating time to response headers from first visible content token, rejecting silent HTTP 200 JSON corruption, and locking real failures into tamper-evident SHA-256 CI regression cassettes.*
 
 </div>
 
@@ -47,7 +47,7 @@
 - [Live Monitored Providers & Real Day-1 Incidents Caught](#live-monitored-providers--real-day-1-incidents-caught)
 - [Core Subsystems in Depth](#core-subsystems-in-depth)
   - [Strict 7-State Outcome Classification](#1-strict-7-state-outcome-classification)
-  - [Edge TTFB vs. Non-Empty Token TTFT (`collector/sse.py`)](#2-edge-ttfb-vs-non-empty-token-ttft-collectorssepy)
+  - [Time to Headers vs. Non-Empty Token TTFT (`collector/sse.py`)](#2-time-to-headers-vs-non-empty-token-ttft-collectorssepy)
   - [Zero-Retry Quota Protection & Transport Bounds (`collector/probe.py`)](#3-zero-retry-quota-protection--transport-bounds-collectorprobepy)
   - [Causal Rolling Median / MAD Latency Detector (`detector/latency.py`)](#4-causal-rolling-median--mad-latency-detector-detectorlatencypy)
   - [Neon Postgres System of Record & SQL Parity (`migrations/`)](#5-neon-postgres-system-of-record--sql-parity-migrations)
@@ -70,7 +70,7 @@ Official provider status pages stay green while production AI features silently 
 | :--- | :--- | :--- | :--- |
 | **1** | **Silent `HTTP 200` Structured-Output Corruption** | Streaming SSE endpoints return `HTTP 200 text/event-stream`, then emit `` ```json `` markdown fences, explanatory chatter, truncated JSON, or spend all tokens inside `delta.reasoning` leaving empty content `""`. | Downstream Pydantic/JSON parsers crash in production while status dashboards report 100% uptime. |
 | **2** | **Silent Model Deprecations (`HTTP 404`)** | Free and developer endpoints frequently rotate or retire model IDs (e.g., Groq retiring `llama-3.1-8b-instant` & `llama-3.3-70b-versatile` on Aug 16, 2026). | Either requests fail unexpectedly in prod, or uptime metrics treat stale config as an outage instead of a retired model. |
-| **3** | **Edge Routing vs. Inference Latency Conflation** | Measuring total request time mixes DNS/TLS/CDN edge routing (`edge_ttfb_ms`) with upstream model prefill & queue latency (`ttft_ms`) — and empty keepalive chunks (`data: {"delta":{"content":""}}`) trick naive TTFT timers. | Teams misdiagnose slow gateway hops vs. saturated inference workers or false "fast" TTFB before real tokens exist. |
+| **3** | **Header-Time vs. First-Token Conflation** | Total request time mixes HTTP response header arrival (`edge_ttfb_ms`) with streaming first visible token (`ttft_ms`) — and empty keepalive chunks (`data: {"delta":{"content":""}}`) trick naive first-token timers. | Teams cannot tell whether a delay occurred before headers arrived or while waiting for the first non-empty content delta. |
 | **4** | **Rate-Limit (`HTTP 429`) Retry Storms & Metric Pollution** | Default SDK clients retry `429` responses blindly, burning strict free-tier daily quotas (`OpenRouter` 50 RPD, `Groq` 100 RPD) and dragging latency averages into multi-second spikes. | Monitors exhaust developer API keys and trigger false "latency outage" pages during simple quota throttling. |
 | **5** | **Heavy-Tail Latency Spikes & Zero-MAD Explosions** | LLM response distributions are heavily right-skewed. Parametric `mean ± 3σ` alerts fail on skew, while naive rolling MAD (`MAD == 0` on tightly clustered fast responses) fires false alerts on tiny 10ms jitter, and non-causal windows let spikes poison baselines. | Engineers mute noisy alerts during Day 1–2 cold starts or benign micro-jitter. |
 | **6** | **Hosting Quota Exhaustion & Credential Leaks in Repos** | Committing hourly snapshots to `main` burns Cloudflare Pages' 500 free monthly builds in ~3 weeks, and raw debug dumps committed directly to git leak `Authorization: Bearer`, `?key=`, or provider tokens. | Free-tier CI/CD stops deploying mid-month or exposes production API keys in public history. |
@@ -80,10 +80,10 @@ Official provider status pages stay green while production AI features silently 
 ## How AI API Monitor Solves Every Gap
 
 1. **Strict Streaming JSON Contract Under HTTP 200:** Every hourly probe sends a bounded `< 120`-token streaming `POST` (`temperature: 0.0`, `max_tokens: 48`) requiring an exact single-line JSON payload matching `ProbePayload` (`{"ok": true, "provider": "<name>", "ping": 1}` with `extra="forbid"`). Any markdown fence, prose, empty output, or mid-stream SSE error becomes `SCHEMA_INVALID` (`collector/validator.py`).
-2. **Protocol-Aware Two-Stage Latency Timing (`collector/sse.py`):** Captures `edge_ttfb_ms` on HTTP response headers arrival, then parses OpenAI (`openai_sse`) and Gemini (`gemini_sse`) streams line by line — ignoring `:keepalive` comments, empty deltas, role-only headers, Gemini `thought: true` parts, and hidden `reasoning` text until the **first non-empty visible content character** stamps `ttft_ms`.
+2. **Protocol-Aware Two-Stage Latency Timing (`collector/sse.py`):** Captures `edge_ttfb_ms` on HTTP response headers arrival, then parses OpenAI (`openai_sse`) and Gemini (`gemini_sse`) streams line by line — ignoring `:keepalive` comments, empty deltas, role-only headers, Gemini `thought: true` parts, and hidden `reasoning` text until the **first non-empty visible content character** stamps `ttft_ms`. *(Note: on Gemini and Groq, response headers typically arrive together with the first token, so `edge_ttfb_ms` reflects time-to-headers rather than pure network RTT.)*
 3. **Config-Driven Catalog + Isolated `MODEL_RETIRED_404` Accounting:** Models live declaratively in [`models.yaml`](models.yaml) with per-provider `extra_body` overrides (e.g., disabling default thinking modes). `HTTP 404` classifies as `MODEL_RETIRED_404` and is cleanly **excluded from the 24-hour probe success denominator** so retired endpoints are flagged transparently without skewing uptime.
 4. **Zero-Retry `HTTP 429` Quota Protection (`collector/probe.py`):** `max_429_retries: 0` guarantees rate limits abort immediately cleanly with `retry_after_sec` parsed, while `max_network_retries: 1` permits at most one retry **strictly before HTTP response headers arrive** (`if headers_arrived: never retry`).
-5. **Causal Rolling Median / MAD Detector (`detector/latency.py`):** Scores valid `OK` latencies strictly against prior `[t - 168h, t)` history (`baseline_n >= 24`), floors dispersion at `effective_mad = max(raw_mad, 25.0 ms)`, ignores `429`/`404`/failures, and fires only when **both** `z_mod > 3.5` and `abs_delta > max(150 ms, 0.5 * median)`.
+5. **Causal Rolling Median / MAD Detector (`detector/latency.py`):** Scores valid `OK` latencies strictly against prior `[t - 168h, t)` history per `(provider, model_id)` (`baseline_n >= 24`), floors dispersion at `effective_mad = max(raw_mad, 25.0 ms)`, ignores `429`/`404`/failures, and fires only when **both** `z_mod > 3.5` and `abs_delta > max(150 ms, 0.5 * median)`.
 6. **Build-Quota Isolation (`main` vs. `data`) & Private Scrubbed Cassette Loop (`rerunner`):** Hourly runs push `latest.json` exclusively to an orphan `data` branch (`0` Cloudflare Pages builds consumed on `main`), serve static UI directly with `_routes.json` (`0` Function invocations for HTML/CSS/JS), scrub failure bodies via `collector/sanitizer.py` into private 30-day GHA artifacts, and lock confirmed real failures into SHA-256 hash-chained `rerunner==0.3.15` cassettes under [`tests/cassettes/`](tests/cassettes).
 
 ---
@@ -92,7 +92,7 @@ Official provider status pages stay green while production AI features silently 
 
 | Capability | **AI API Monitor** | Generic Uptime (`Upptime` / `Pingdom`) | Heavy LLM APM (`Langfuse` / `Helicone`) |
 | :--- | :---: | :---: | :---: |
-| **Streaming SSE Non-Empty TTFT vs. Edge TTFB** | **Yes** (`edge_ttfb_ms` + `ttft_ms`) | HTTP latency only | Depends on SDK proxy |
+| **Streaming SSE Non-Empty TTFT vs. Time to Headers** | **Yes** (`edge_ttfb_ms` + `ttft_ms`) | HTTP latency only | Depends on SDK proxy |
 | **Rejects `HTTP 200` Reasoning Cutoffs / Fences** | **Yes** (`ProbePayload` strict JSON) | `HTTP 200` = pass | Requires eval pipelines |
 | **Distinguishes `429` Throttling & `404` Retirements** | **Yes** (7-state enum, `404` excluded) | Treats both as down | Logged as generic errors |
 | **Zero-Retry `429` Free-Tier Quota Guard** | **Yes** (`max_429_retries: 0`) | Retries burn quotas | User client-controlled |
@@ -189,10 +189,10 @@ Defined in [`collector/models.py`](collector/models.py) and mirrored identically
 | `NETWORK_ERR` | `httpx.TransportError` or other non-`2xx` HTTP status | Red (`Failing`) | Yes (denominator only) | 1x pre-header only |
 | `SCHEMA_INVALID` | HTTP `200` returning empty string, markdown fences, or invalid JSON | Red (`Failing`) | Yes (denominator only) | None |
 
-### 2. Edge TTFB vs. Non-Empty Token TTFT (`collector/sse.py`)
+### 2. Time to Headers vs. Non-Empty Token TTFT (`collector/sse.py`)
 
 Using a monotonic clock injected into `SSEStreamAccumulator`:
-1. **`edge_ttfb_ms`**: Elapsed ms from `POST` start (`t_start`) until HTTP response headers arrive (`t_headers`) — isolating DNS/TLS/proxy routing from model execution.
+1. **`edge_ttfb_ms`**: Elapsed ms from `POST` start (`t_start`) until HTTP response headers arrive (`t_headers`). On providers that flush headers only when generation starts (such as Gemini and Groq), this includes upstream model prefill rather than pure network RTT.
 2. **Protocol Adapters**:
    - `openai_sse`: Reads `choices[0].delta.content` and tracks runtime `payload["model"]` (`resolved_model_id`). Ignores `delta.role`, empty `""` deltas, and `delta.reasoning`.
    - `gemini_sse`: Reads `candidates[0].content.parts[*].text` while skipping parts flagged with `"thought": true`, and captures `payload["modelVersion"]`.
@@ -204,12 +204,12 @@ Using a monotonic clock injected into `SSEStreamAccumulator`:
 
 - **Strict Budget:** `max_tokens: 48`, `temperature: 0.0`, `request_timeout_sec: 20.0`, keeping total request + completion footprint well under `120` tokens per probe.
 - **No `429` Retries:** `ProbeSettings` enforces `max_429_retries == 0` (`le=0` constraint in Pydantic), capturing upstream `Retry-After` seconds (`parse_retry_after`) cleanly.
-- **Pre-Header-Only Transport Retries:** On transient `httpx.TimeoutException` or `httpx.TransportError`, `probe_provider` checks `if headers_arrived: ...` — once HTTP headers are received (meaning upstream billing or rate-limit counters may have incremented), retries are forbidden.
-- **Scheduler Jitter Tracking:** Cron triggers at `:11` UTC (`11 * * * *`) away from top-of-hour runner contention, and `PublicProbeRow` records `cron_lag_sec = max(0, observed_at_utc - scheduled_for_utc)` explicitly rather than pretending exact 60-minute spacing.
+- **Pre-Header-Only Transport Retries:** On `httpx.HTTPError`, `probe_provider` checks `if headers_arrived: ...` — once HTTP headers are received (meaning upstream billing or rate-limit counters may have incremented), retries are forbidden.
+- **Hour-Keyed Idempotency:** Runs round `scheduled_for` to the UTC hour (`minute=0, second=0, microsecond=0`) so reruns within the same hour map deterministically to the same `probe_run_id`.
 
 ### 4. Causal Rolling Median / MAD Latency Detector (`detector/latency.py`)
 
-Every `OK` probe is scored chronologically against prior valid `OK` observations for the **same provider** in `[t - 168h, t)`:
+Every `OK` probe is scored chronologically against prior valid `OK` observations for the **same `(provider, model_id)` pair** in `[t - 168h, t)`:
 
 1. **Cold-Start Guard (`min_samples = 24`):** Returns `baseline_n < 24` with `is_anomaly = False` during Days 1–2 so small early sample fluctuations never fire alerts.
 2. **MAD Dispersion Floor (`mad_floor_ms = 25.0`):**
@@ -235,8 +235,8 @@ Every `OK` probe is scored chronologically against prior valid `OK` observations
 Plain vanilla HTML, CSS, JS, and vendored Chart.js (`dashboard/vendor/chart.umd.min.js`) engineered for speed, accessibility, and zero database coupling:
 
 1. **Header & Freshness Pill (`dashboard/app.js`):** Computes snapshot age live every 30s (`green < 2h`, `amber 2h–24h` warning of GitHub scheduler delay, `red > 24h` paused collector notice), polls `/api/latest.json` every 5 minutes, and falls back to `latest.sample.json` with a visible banner if offline.
-2. **Provider Status Cards:** Displays latest state badge + explicit status word (color-blind safe), `Edge TTFB` vs `First token`, `24h probe success` (excluding `404`), and a left-to-right 24-square history strip (`[:24]` slice aligned 1:1 with `runs_24h`).
-3. **Headline Counters:** Four tooltips-explained KPIs (`Probes logged`, `Days running`, `Problem calls`, `Cassettes CI passing`).
+2. **Provider Status Cards:** Displays latest state badge + explicit status word (color-blind safe), `Headers` vs `First token`, `24h probe success` (excluding `404`), and a left-to-right 24-square history strip (`[:24]` slice aligned 1:1 with `runs_24h`).
+3. **Headline Counters:** Four tooltips-explained KPIs (`Probes logged`, `Days running`, `Problem calls`, `Cassettes`).
 4. **Last 10 Probes Table:** Expandable rows revealing `http_status`, `retry_after_sec`, and `resolved_model_id`; stacks cleanly into touch-friendly cards (>= 44px targets) on mobile screens.
 5. **What It Caught Cards:** Template-driven incident cards (zero LLM-written summaries!) displaying real error events & `cassette_test_path` links (or numeric series verification links on latency spikes).
 6. **What I Found ([`FINDINGS.md`](FINDINGS.md)):** Intentionally held empty until Day 14 metrics freeze — populated by hand with exact SQL links, never autogenerated prose.
@@ -246,9 +246,10 @@ Plain vanilla HTML, CSS, JS, and vendored Chart.js (`dashboard/vendor/chart.umd.
    - Daily Outcome Mix (stacked `OK` vs `429` throttling vs failures)
 
 **Perimeter Hardening:**
-- [`dashboard/_headers`](dashboard/_headers): Enforces `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Strict-Transport-Security`, and restricted `Permissions-Policy`.
+- [`dashboard/_headers`](dashboard/_headers): Enforces `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `X-Permitted-Cross-Domain-Policies: none`, `Strict-Transport-Security`, and restricted `Permissions-Policy`.
+- [`dashboard/404.html`](dashboard/404.html): Prevents Cloudflare Pages SPA fallback from serving HTTP `200` on missing paths (`/.git/HEAD`, `/.env`, etc.).
 - [`dashboard/_routes.json`](dashboard/_routes.json): Scopes Functions execution strictly to `["/api/latest.json"]`.
-- [`functions/api/latest.json.js`](functions/api/latest.json.js): Proxies GitHub `data/latest.json` over a 4-second `AbortController` timeout, enforces a `1 MB` payload cap (`MAX_BYTES = 1048576`), validates schema structure before parsing/returning, sets `Cache-Control: public, max-age=60, stale-while-revalidate=300`, fails closed on upstream HTML/errors with `502 no-store`, and emits zero dynamic CORS headers.
+- [`functions/api/latest.json.js`](functions/api/latest.json.js): Proxies GitHub `data/latest.json` over a 4-second `AbortController` timeout, enforces a `1 MB` payload cap (`MAX_BYTES = 1048576`), validates schema structure before parsing/returning, sets `Cache-Control: public, max-age=60, stale-while-revalidate=300`, fails closed on upstream HTML/errors with `502 no-store`, emits `X-Frame-Options: DENY` / `HSTS` / `CSP: default-src 'none'`, and sets zero CORS headers.
 
 ### 7. Credential Hygiene, Secret Scrubbing & `rerunner` Failure Loop
 
@@ -310,7 +311,7 @@ uv run python -m collector.cli --skip-db --out-snapshot /tmp/latest.json
 AI API Monitor explicitly surfaces every limitation in both the dashboard (**Method & known limits**) and reports:
 
 1. **Vantage Point:** Latency reflects GitHub Actions runner regions (defaulting to GitHub's hosted US runners), **not** global residential ISP performance.
-2. **Sample Cadence & Detection Power:** Three providers × 24 hourly probes (`~72 rows/day`, `~2,200/month`) detects **outages, `404` model retirements, quota throttling windows, latency regime spikes, and gross JSON breaks** — not subtle reasoning quality drift. Hour-of-day diurnal curves are intentionally omitted until multi-week data justifies them.
+2. **Sample Cadence & Detection Power:** While `probe.yml` requests hourly `schedule:` runs (`11 * * * *`), GitHub Actions free-tier cron throttling actually delivers ~3–4 runs/day (5–10h gaps, as recorded in [`FINDINGS.md`](FINDINGS.md)). Even at full hourly cadence (~72 rows/day), probes detect **outages, `404` model retirements, quota throttling windows, latency regime spikes, and gross JSON breaks** — not subtle reasoning quality drift.
 3. **Synthetic Anomaly Calibration:** Median/MAD thresholds (`baseline_n >= 24`, `MAD >= 25 ms`, `z_mod > 3.5`) were calibrated and tested on synthetic fault-injection series (`tests/test_detector.py`).
 4. **Throttling != Downtime:** `HTTP 429` (`Rate-limited`) records shared free-tier throttling behavior, not upstream service unavailability.
 5. **Pricing Disclosure:** `list_price_input_per_1m` / `list_price_output_per_1m` values document published standard API list rates ("at list price"); actual probe traffic executes within `$0` free-tier allowances.
@@ -341,7 +342,8 @@ ai-api-monitor/
 ├── functions/api/                     # Cloudflare Pages Edge Function
 │   └── latest.json.js                 # Bounded 4s / 1 MB proxy validating snapshot JSON
 ├── dashboard/                         # Zero-build static dashboard (system light/dark theme)
-│   ├── .well-known/security.txt       # RFC 9116 security contact metadata
+│   ├── .well-known/security.txt       # RFC 9116 security contact metadata (with Expires)
+│   ├── 404.html                       # Explicit 404 boundary (disables 200 SPA fallback)
 │   ├── _headers                       # Strict CSP, X-Frame-Options, HSTS, Referrer-Policy
 │   ├── _routes.json                   # Restricts Functions strictly to /api/latest.json
 │   ├── app.js                         # XSS-safe DOM rendering, 5m polling, Chart.js controller
@@ -351,7 +353,7 @@ ai-api-monitor/
 │   ├── robots.txt
 │   ├── style.css                      # Responsive tokens, 44px mobile targets, reduced-motion
 │   └── vendor/chart.umd.min.js        # Self-hosted Chart.js (0 external CDN calls)
-├── tests/                             # 31 Python tests (94.68% cov) + 6 Node edge tests
+├── tests/                             # 31 Python tests (94.24% cov) + 6 Node edge tests
 │   ├── cassettes/                     # 5 signed SHA-256 rerunner==0.3.15 failure cassettes
 │   │   ├── gemini_200_malformed_json.json     # Synthetic fixture
 │   │   ├── gemini_404_model_retired.json      # Synthetic fixture
