@@ -1,11 +1,11 @@
 {
   "schema_version": "3.0",
-  "generated_at": "2026-12-22T21:53:28.592398Z",
-  "vantage_point": "GitHub Actions runner (GitHub Actions 1000005782)",
+  "generated_at": "2026-12-23T02:09:58.522696Z",
+  "vantage_point": "GitHub Actions runner (GitHub Actions 1000005783)",
   "featured_ready": false,
   "counters": {
-    "probes_logged": 39,
-    "days_running": 3,
+    "probes_logged": 42,
+    "days_running": 4,
     "problem_calls": 4,
     "cassettes_ci_passing": 5
   },
@@ -14,20 +14,14 @@
       "provider": "gemini",
       "display_name": "Gemini",
       "model_id": "gemini-3.5-flash-lite",
-      "last_probe_utc": "2026-12-22T21:53:26.349767Z",
+      "last_probe_utc": "2026-12-23T02:09:55.925985Z",
       "label": "OK",
       "tone": "green",
-      "edge_ttfb_ms": 583.38,
-      "ttft_ms": 583.63,
+      "edge_ttfb_ms": 572.72,
+      "ttft_ms": 573.0,
       "ok_24h_count": 4,
       "total_24h_eligible": 4,
       "strip_24h": [
-        {
-          "observed_at_utc": "2026-12-22T01:19:55.884276Z",
-          "outcome": "OK",
-          "label": "OK",
-          "tone": "green"
-        },
         {
           "observed_at_utc": "2026-12-22T08:44:53.344609Z",
           "outcome": "OK",
@@ -45,6 +39,12 @@
           "outcome": "OK",
           "label": "OK",
           "tone": "green"
+        },
+        {
+          "observed_at_utc": "2026-12-23T02:09:55.925985Z",
+          "outcome": "OK",
+          "label": "OK",
+          "tone": "green"
         }
       ]
     },
@@ -52,20 +52,14 @@
       "provider": "groq",
       "display_name": "Groq",
       "model_id": "qwen/qwen3.8-27b",
-      "last_probe_utc": "2026-12-22T21:53:26.403395Z",
+      "last_probe_utc": "2026-12-23T02:09:55.987451Z",
       "label": "OK",
       "tone": "green",
-      "edge_ttfb_ms": 83.34,
-      "ttft_ms": 86.26,
+      "edge_ttfb_ms": 212.42,
+      "ttft_ms": 216.39,
       "ok_24h_count": 4,
       "total_24h_eligible": 4,
       "strip_24h": [
-        {
-          "observed_at_utc": "2026-12-22T01:19:55.954800Z",
-          "outcome": "OK",
-          "label": "OK",
-          "tone": "green"
-        },
         {
           "observed_at_utc": "2026-12-22T08:44:53.399656Z",
           "outcome": "OK",
@@ -83,6 +77,12 @@
           "outcome": "OK",
           "label": "OK",
           "tone": "green"
+        },
+        {
+          "observed_at_utc": "2026-12-23T02:09:55.987451Z",
+          "outcome": "OK",
+          "label": "OK",
+          "tone": "green"
         }
       ]
     },
@@ -90,20 +90,14 @@
       "provider": "openrouter",
       "display_name": "OpenRouter",
       "model_id": "nvidia/nemotron-3.5-lightning:free",
-      "last_probe_utc": "2026-12-22T21:53:26.403806Z",
+      "last_probe_utc": "2026-12-23T02:09:55.987993Z",
       "label": "OK",
       "tone": "green",
-      "edge_ttfb_ms": 203.22,
-      "ttft_ms": 283.41,
+      "edge_ttfb_ms": 230.67,
+      "ttft_ms": 318.19,
       "ok_24h_count": 4,
       "total_24h_eligible": 4,
       "strip_24h": [
-        {
-          "observed_at_utc": "2026-12-22T01:19:55.955333Z",
-          "outcome": "OK",
-          "label": "OK",
-          "tone": "green"
-        },
         {
           "observed_at_utc": "2026-12-22T08:44:53.400132Z",
           "outcome": "OK",
@@ -121,11 +115,59 @@
           "outcome": "OK",
           "label": "OK",
           "tone": "green"
+        },
+        {
+          "observed_at_utc": "2026-12-23T02:09:55.987993Z",
+          "outcome": "OK",
+          "label": "OK",
+          "tone": "green"
         }
       ]
     }
   ],
   "last_10_probes": [
+    {
+      "observed_at_utc": "2026-12-23T02:09:55.987993Z",
+      "provider": "openrouter",
+      "display_name": "OpenRouter",
+      "outcome": "OK",
+      "label": "OK",
+      "tone": "green",
+      "edge_ttfb_ms": 230.67,
+      "ttft_ms": 318.19,
+      "http_status": 200,
+      "retry_after_sec": null,
+      "model_id": "nvidia/nemotron-3.5-lightning:free",
+      "cron_lag_sec": 56.0
+    },
+    {
+      "observed_at_utc": "2026-12-23T02:09:55.987451Z",
+      "provider": "groq",
+      "display_name": "Groq",
+      "outcome": "OK",
+      "label": "OK",
+      "tone": "green",
+      "edge_ttfb_ms": 212.42,
+      "ttft_ms": 216.39,
+      "http_status": 200,
+      "retry_after_sec": null,
+      "model_id": "qwen/qwen3.8-27b",
+      "cron_lag_sec": 56.0
+    },
+    {
+      "observed_at_utc": "2026-12-23T02:09:55.925985Z",
+      "provider": "gemini",
+      "display_name": "Gemini",
+      "outcome": "OK",
+      "label": "OK",
+      "tone": "green",
+      "edge_ttfb_ms": 572.72,
+      "ttft_ms": 573.0,
+      "http_status": 200,
+      "retry_after_sec": null,
+      "model_id": "gemini-3.5-flash-lite",
+      "cron_lag_sec": 55.9
+    },
     {
       "observed_at_utc": "2026-12-22T21:53:26.403806Z",
       "provider": "openrouter",
@@ -223,48 +265,6 @@
       "retry_after_sec": null,
       "model_id": "nvidia/nemotron-3.5-lightning:free",
       "cron_lag_sec": 53.4
-    },
-    {
-      "observed_at_utc": "2026-12-22T08:44:53.399656Z",
-      "provider": "groq",
-      "display_name": "Groq",
-      "outcome": "OK",
-      "label": "OK",
-      "tone": "green",
-      "edge_ttfb_ms": 230.24,
-      "ttft_ms": 238.54,
-      "http_status": 200,
-      "retry_after_sec": null,
-      "model_id": "qwen/qwen3.8-27b",
-      "cron_lag_sec": 53.4
-    },
-    {
-      "observed_at_utc": "2026-12-22T08:44:53.344609Z",
-      "provider": "gemini",
-      "display_name": "Gemini",
-      "outcome": "OK",
-      "label": "OK",
-      "tone": "green",
-      "edge_ttfb_ms": 936.52,
-      "ttft_ms": 936.79,
-      "http_status": 200,
-      "retry_after_sec": null,
-      "model_id": "gemini-3.5-flash-lite",
-      "cron_lag_sec": 53.3
-    },
-    {
-      "observed_at_utc": "2026-12-22T01:19:55.955333Z",
-      "provider": "openrouter",
-      "display_name": "OpenRouter",
-      "outcome": "OK",
-      "label": "OK",
-      "tone": "green",
-      "edge_ttfb_ms": 278.17,
-      "ttft_ms": 457.99,
-      "http_status": 200,
-      "retry_after_sec": null,
-      "model_id": "nvidia/nemotron-3.5-lightning:free",
-      "cron_lag_sec": 56.0
     }
   ],
   "what_it_caught": [
@@ -863,6 +863,48 @@
       "retry_after_sec": null,
       "model_id": "nvidia/nemotron-3.5-lightning:free",
       "cron_lag_sec": 26.4
+    },
+    {
+      "observed_at_utc": "2026-12-23T02:09:55.925985Z",
+      "provider": "gemini",
+      "display_name": "Gemini",
+      "outcome": "OK",
+      "label": "OK",
+      "tone": "green",
+      "edge_ttfb_ms": 572.72,
+      "ttft_ms": 573.0,
+      "http_status": 200,
+      "retry_after_sec": null,
+      "model_id": "gemini-3.5-flash-lite",
+      "cron_lag_sec": 55.9
+    },
+    {
+      "observed_at_utc": "2026-12-23T02:09:55.987451Z",
+      "provider": "groq",
+      "display_name": "Groq",
+      "outcome": "OK",
+      "label": "OK",
+      "tone": "green",
+      "edge_ttfb_ms": 212.42,
+      "ttft_ms": 216.39,
+      "http_status": 200,
+      "retry_after_sec": null,
+      "model_id": "qwen/qwen3.8-27b",
+      "cron_lag_sec": 56.0
+    },
+    {
+      "observed_at_utc": "2026-12-23T02:09:55.987993Z",
+      "provider": "openrouter",
+      "display_name": "OpenRouter",
+      "outcome": "OK",
+      "label": "OK",
+      "tone": "green",
+      "edge_ttfb_ms": 230.67,
+      "ttft_ms": 318.19,
+      "http_status": 200,
+      "retry_after_sec": null,
+      "model_id": "nvidia/nemotron-3.5-lightning:free",
+      "cron_lag_sec": 56.0
     }
   ],
   "latency_bands": [
@@ -1280,6 +1322,42 @@
       "metric": "ttft_ms",
       "observed_ms": 283.41,
       "baseline_n": 10,
+      "baseline_median_ms": null,
+      "effective_mad_ms": null,
+      "upper_band_ms": null,
+      "z_mod": null,
+      "is_anomaly": false
+    },
+    {
+      "observed_at_utc": "2026-12-23T02:09:55.925985Z",
+      "provider": "gemini",
+      "metric": "ttft_ms",
+      "observed_ms": 573.0,
+      "baseline_n": 13,
+      "baseline_median_ms": null,
+      "effective_mad_ms": null,
+      "upper_band_ms": null,
+      "z_mod": null,
+      "is_anomaly": false
+    },
+    {
+      "observed_at_utc": "2026-12-23T02:09:55.987451Z",
+      "provider": "groq",
+      "metric": "ttft_ms",
+      "observed_ms": 216.39,
+      "baseline_n": 11,
+      "baseline_median_ms": null,
+      "effective_mad_ms": null,
+      "upper_band_ms": null,
+      "z_mod": null,
+      "is_anomaly": false
+    },
+    {
+      "observed_at_utc": "2026-12-23T02:09:55.987993Z",
+      "provider": "openrouter",
+      "metric": "ttft_ms",
+      "observed_ms": 318.19,
+      "baseline_n": 11,
       "baseline_median_ms": null,
       "effective_mad_ms": null,
       "upper_band_ms": null,
