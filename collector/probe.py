@@ -249,7 +249,7 @@ async def probe_provider(
                     )
                 return rec
 
-        except (httpx.TimeoutException, httpx.TransportError) as exc:
+        except httpx.HTTPError as exc:
             is_last_attempt = attempt >= attempts_allowed - 1
             # Never retry if response headers had already arrived (request may have billed/counted).
             if headers_arrived or is_last_attempt:

@@ -23,8 +23,8 @@
     },
     {
       key: "cassettes_ci_passing",
-      label: "Cassettes CI passing",
-      tip: "Sanitized failure cassettes verified continuously via rerunner offline replay tests.",
+      label: "Cassettes",
+      tip: "Committed sanitized failure cassettes replayed in CI via rerunner.",
     },
   ];
 
@@ -434,18 +434,6 @@
             spanGaps: true,
             tension: 0.2,
           },
-          {
-            label: "Mean edge TTFB",
-            data: slots.map((s) => (
-              s.edgeVals.length
-                ? Math.round(s.edgeVals.reduce((a, b) => a + b, 0) / s.edgeVals.length)
-                : null
-            )),
-            borderColor: cssVar("--grey"),
-            borderDash: [2, 3],
-            pointRadius: 1,
-            spanGaps: true,
-          },
         ],
       },
       options: baseOptions,
@@ -516,22 +504,6 @@
           y: { stacked: true, beginAtZero: true, ticks: { color: mutedColor }, grid: { color: gridColor } },
         },
       },
-    });
-
-    state.charts.lag = new window.Chart(document.getElementById("chart-lag"), {
-      type: "bar",
-      data: {
-        labels: slotLabels,
-        datasets: [
-          {
-            label: "Cron lag per hourly run (sec)",
-            data: slots.map((s) => s.lagSec),
-            backgroundColor: cssVar("--grey"),
-            maxBarThickness: 24,
-          },
-        ],
-      },
-      options: baseOptions,
     });
   }
 

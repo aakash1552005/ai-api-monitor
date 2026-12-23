@@ -42,7 +42,7 @@ async def run_collection(
 ) -> int:
     """Execute one probe round across configured providers and write latest.json."""
     cfg = load_config(config_path)
-    scheduled_for = datetime.now(UTC).replace(second=0, microsecond=0)
+    scheduled_for = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
     region = resolve_runner_region()
     records: list[ProbeRunRecord] = []
 
@@ -91,7 +91,12 @@ async def run_collection(
 
     cassettes_count = _count_cassettes(cassettes_dir)
     dsn = os.getenv("DATABASE_URL", "")
-    if not skip_db and dsn and not dry_run:
+    if not skip_db and not dry_run:
+        if not dsn:
+            raise RuntimeError(
+                "Missing required environment variable DATABASE_URL "
+                "(pass --skip-db to run without Postgres)."
+            )
         with connect_neon_with_retry(dsn, connect_timeout=15) as conn:
             persist_records(conn, records)
             recent = fetch_recent_records(conn, limit=720)

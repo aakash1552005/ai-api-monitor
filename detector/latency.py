@@ -45,19 +45,19 @@ def detect_latency_anomalies(
 ) -> list[AnomalyPoint]:
     """Evaluate valid OK runs chronologically using a strictly causal rolling baseline."""
     chronological = sorted(records_desc, key=lambda r: r.observed_at_utc)
-    by_provider: dict[str, list[ProbeRunRecord]] = {}
+    by_provider_model: dict[tuple[str, str], list[ProbeRunRecord]] = {}
     for rec in chronological:
         if rec.outcome != Outcome.OK:
             continue
         val = getattr(rec, metric)
         if val is None:
             continue
-        by_provider.setdefault(rec.provider, []).append(rec)
+        by_provider_model.setdefault((rec.provider, rec.model_id), []).append(rec)
 
     window_delta = timedelta(hours=window_hours)
     points: list[AnomalyPoint] = []
 
-    for prov_rows in by_provider.values():
+    for prov_rows in by_provider_model.values():
         for idx, rec in enumerate(prov_rows):
             observed_val = float(getattr(rec, metric))
             cutoff = rec.observed_at_utc - window_delta

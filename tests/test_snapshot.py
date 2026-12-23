@@ -61,18 +61,33 @@ def test_retired_404_excluded_from_24h_success_denominator() -> None:
     assert gemini_card.total_24h_eligible == 1  # 404 is excluded from denominator
     assert snapshot.counters.problem_calls == 1
     assert snapshot.counters.probes_logged == 2
-    assert (
-        snapshot.what_it_caught[0].cassette_test_path
-        == "tests/cassettes/gemini_404_model_retired.json"
-    )
+    assert snapshot.what_it_caught[0].cassette_test_path is None
 
-    isolated = build_snapshot_from_records(
-        records_desc=records,
+    real_groq_404 = ProbeRunRecord(
+        probe_run_id=build_probe_run_id(
+            datetime(2026, 12, 20, 14, 36, tzinfo=UTC), "groq", "llama-3.3-70b-versatile"
+        ),
+        scheduled_for_utc=datetime(2026, 12, 20, 14, 0, tzinfo=UTC),
+        observed_at_utc=datetime(2026, 12, 20, 14, 36, tzinfo=UTC),
+        provider="groq",
+        model_id="llama-3.3-70b-versatile",
+        outcome=Outcome.MODEL_RETIRED_404,
+        http_status=404,
+        edge_ttfb_ms=67.0,
+        ttft_ms=None,
+        total_ms=70.0,
+        json_valid=False,
+    )
+    matched = build_snapshot_from_records(
+        records_desc=[real_groq_404],
         providers_cfg=cfg.providers,
         generated_at=now,
-        cassettes_dir=Path("tests/__missing_dir__"),
+        cassettes_dir=Path("tests/cassettes"),
     )
-    assert isolated.what_it_caught[0].cassette_test_path is None
+    assert (
+        matched.what_it_caught[0].cassette_test_path
+        == "tests/cassettes/groq_404_model_retired.json"
+    )
 
 
 @pytest.mark.asyncio

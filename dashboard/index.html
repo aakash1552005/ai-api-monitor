@@ -92,7 +92,7 @@
                   <th scope="col">Time</th>
                   <th scope="col">Provider</th>
                   <th scope="col">Result</th>
-                  <th scope="col" class="num">Network</th>
+                  <th scope="col" class="num">Headers</th>
                   <th scope="col" class="num">First token</th>
                 </tr>
               </thead>
@@ -158,8 +158,8 @@
 
             <div id="charts-grid" class="charts-grid">
               <div class="card chart-card">
-                <h3>First-Token Latency by Provider vs. Edge Network (ms)</h3>
-                <div class="chart-wrap"><canvas id="chart-split" role="img" aria-label="Time series comparing edge network TTFB and per-provider first-token TTFT in milliseconds"></canvas></div>
+                <h3>First-Token Latency by Provider (ms)</h3>
+                <div class="chart-wrap"><canvas id="chart-split" role="img" aria-label="Time series comparing per-provider first-token TTFT in milliseconds"></canvas></div>
               </div>
               <div class="card chart-card">
                 <div class="chart-head">
@@ -175,10 +175,6 @@
               <div class="card chart-card">
                 <h3>Daily Outcome Mix Across Probes</h3>
                 <div class="chart-wrap"><canvas id="chart-outcomes" role="img" aria-label="Stacked bar chart of daily OK, 429 rate-limited, and failing outcomes"></canvas></div>
-              </div>
-              <div class="card chart-card">
-                <h3>GitHub Scheduler Lag per Hourly Run (Observed - Scheduled, sec)</h3>
-                <div class="chart-wrap"><canvas id="chart-lag" role="img" aria-label="Bar chart of GitHub Actions cron scheduler lag per hourly run in seconds"></canvas></div>
               </div>
             </div>
 

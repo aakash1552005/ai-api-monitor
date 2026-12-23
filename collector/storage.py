@@ -27,22 +27,23 @@ from detector.latency import build_anomaly_incidents, detect_latency_anomalies
 
 ProviderName = Literal["gemini", "groq", "openrouter"]
 
-_CASSETTE_BY_INCIDENT: dict[tuple[str, Outcome], str] = {
-    ("openrouter", Outcome.RATE_LIMITED_429): "openrouter_429_rate_limit.json",
-    ("openrouter", Outcome.SCHEMA_INVALID): "openrouter_200_reasoning_cutoff.json",
-    ("groq", Outcome.MODEL_RETIRED_404): "groq_404_model_retired.json",
-    ("gemini", Outcome.SCHEMA_INVALID): "gemini_200_malformed_json.json",
-    ("gemini", Outcome.MODEL_RETIRED_404): "gemini_404_model_retired.json",
+_CASSETTE_BY_INCIDENT: dict[tuple[str, Outcome, str, str], str] = {
+    ("openrouter", Outcome.SCHEMA_INVALID, "nvidia/nemotron-3.5-lightning:free", "2026-12-20"): (
+        "openrouter_200_reasoning_cutoff.json"
+    ),
+    ("groq", Outcome.MODEL_RETIRED_404, "llama-3.3-70b-versatile", "2026-12-20"): (
+        "groq_404_model_retired.json"
+    ),
 }
 
 
 def _resolve_cassette_proof(
-    provider: str,
-    outcome: Outcome,
+    rec: ProbeRunRecord,
     cassettes_dir: Path | None,
 ) -> str | None:
-    """Return repository-relative cassette path when an incident has a committed replay tape."""
-    filename = _CASSETTE_BY_INCIDENT.get((provider, outcome))
+    """Return cassette path only when provider, outcome, model, and date match."""
+    incident_date = rec.observed_at_utc.strftime("%Y-%m-%d")
+    filename = _CASSETTE_BY_INCIDENT.get((rec.provider, rec.outcome, rec.model_id, incident_date))
     if not filename:
         return None
     root = cassettes_dir if cassettes_dir is not None else Path("tests/cassettes")
@@ -307,7 +308,7 @@ def build_snapshot_from_records(
             else ("grey" if r.outcome == Outcome.MODEL_RETIRED_404 else "red"),
             headline=OUTCOME_TO_UI[r.outcome].headline,
             system_action=OUTCOME_TO_UI[r.outcome].system_action,
-            cassette_test_path=_resolve_cassette_proof(r.provider, r.outcome, cassettes_dir),
+            cassette_test_path=_resolve_cassette_proof(r, cassettes_dir),
             ci_replay_passing=None,
         )
         for r in ordered_desc
