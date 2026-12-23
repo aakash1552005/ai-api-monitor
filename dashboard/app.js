@@ -412,18 +412,20 @@
           {
             label: "Gemini TTFT",
             data: slots.map((s) => s.gemini),
-            borderColor: cssVar("--accent"),
+            borderColor: "#cbece2",
             pointRadius: 2,
             spanGaps: true,
-            tension: 0.2,
+            tension: 0.4,
           },
           {
             label: "Groq TTFT",
             data: slots.map((s) => s.groq),
             borderColor: cssVar("--green"),
+            backgroundColor: "rgba(201, 241, 88, 0.12)",
+            fill: true,
             pointRadius: 2,
             spanGaps: true,
-            tension: 0.2,
+            tension: 0.4,
           },
           {
             label: "OpenRouter TTFT",
@@ -432,7 +434,7 @@
             borderDash: [5, 3],
             pointRadius: 2,
             spanGaps: true,
-            tension: 0.2,
+            tension: 0.4,
           },
         ],
       },
@@ -453,6 +455,9 @@
             label: `${state.bandProvider} OK TTFT`,
             data: bands.map((b) => b.observed_ms),
             borderColor: cssVar("--accent"),
+            backgroundColor: "rgba(201, 241, 88, 0.10)",
+            fill: true,
+            tension: 0.4,
             pointRadius: bands.map((b) => (b.is_anomaly ? 6 : 2)),
             pointBackgroundColor: bands.map((b) => (b.is_anomaly ? cssVar("--red") : cssVar("--accent"))),
           },
@@ -492,9 +497,9 @@
       data: {
         labels: dayKeys,
         datasets: [
-          { label: "OK", data: dayKeys.map((k) => dailyMap.get(k).ok), backgroundColor: cssVar("--green"), maxBarThickness: 56 },
-          { label: "Rate-limited 429", data: dayKeys.map((k) => dailyMap.get(k).rate), backgroundColor: cssVar("--amber"), maxBarThickness: 56 },
-          { label: "Failing / Retired", data: dayKeys.map((k) => dailyMap.get(k).fail), backgroundColor: cssVar("--red"), maxBarThickness: 56 },
+          { label: "OK", data: dayKeys.map((k) => dailyMap.get(k).ok), backgroundColor: cssVar("--green"), maxBarThickness: 36, borderRadius: 999 },
+          { label: "Rate-limited 429", data: dayKeys.map((k) => dailyMap.get(k).rate), backgroundColor: cssVar("--amber"), maxBarThickness: 36, borderRadius: 999 },
+          { label: "Failing / Retired", data: dayKeys.map((k) => dailyMap.get(k).fail), backgroundColor: cssVar("--red"), maxBarThickness: 36, borderRadius: 999 },
         ],
       },
       options: {
@@ -592,10 +597,13 @@
     });
 
     document.getElementById("engineers-panel").addEventListener("toggle", renderChartsIfReady);
-    document.getElementById("jump-methodology").addEventListener("click", () => {
+    const openEngineers = () => {
       const panel = document.getElementById("engineers-panel");
       if (!panel.open) panel.open = true;
-    });
+    };
+    document.getElementById("jump-methodology").addEventListener("click", openEngineers);
+    const railCharts = document.getElementById("rail-charts");
+    if (railCharts) railCharts.addEventListener("click", openEngineers);
 
     document.querySelectorAll(".range-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
