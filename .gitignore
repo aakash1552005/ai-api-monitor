@@ -23,3 +23,8 @@ failure_artifacts/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Internal planning & scratch notes (never push)
+tasks/
+.notes/
+*_plan.md
