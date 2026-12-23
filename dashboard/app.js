@@ -3,7 +3,7 @@
 
   const POLL_INTERVAL_MS = 5 * 60 * 1000;
   const CLOCK_TICK_MS = 30 * 1000;
-  const CHART_MIN_PROBES = 48;
+  const CHART_MIN_PROBES = 12;
 
   const COUNTER_SPECS = [
     {
