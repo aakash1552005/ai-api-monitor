@@ -22,6 +22,12 @@
   --radius: 20px;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+  }
+}
+
 *,
 *::before,
 *::after {
