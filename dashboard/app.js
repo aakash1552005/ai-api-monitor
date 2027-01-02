@@ -4,21 +4,23 @@
   const POLL_INTERVAL_MS = 5 * 60 * 1000;
   const CLOCK_TICK_MS = 30 * 1000;
   const CHART_MIN_PROBES = 12;
+  const THEME_STORAGE_KEY = "ai_api_monitor_theme";
+  const SVG_NS = "http://www.w3.org/2000/svg";
 
   const COUNTER_SPECS = [
     {
       key: "probes_logged",
-      label: "Probes logged",
+      label: "Probes Logged",
       tip: "Total hourly probe rows stored in Neon Postgres across all monitored providers.",
     },
     {
       key: "days_running",
-      label: "Days running",
+      label: "Days Running",
       tip: "UTC calendar day span since the first logged probe.",
     },
     {
       key: "problem_calls",
-      label: "Problem calls",
+      label: "Problem Calls",
       tip: "Total non-OK probes including HTTP 429 throttling, timeouts, 5xx errors, and invalid JSON.",
     },
     {
@@ -31,7 +33,10 @@
   const state = {
     mode: "live",
     range: "24h",
+    providerFilter: "all",
     bandProvider: "groq",
+    theme: "dark",
+    hoveredSlotIdx: null,
     snapshot: null,
     charts: {},
   };
@@ -43,8 +48,52 @@
     return node;
   }
 
+  function svgEl(tag, attrs) {
+    const node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        node.setAttribute(k, String(v));
+      }
+    }
+    return node;
+  }
+
   function clearNode(node) {
     while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function applyTheme(nextTheme, shouldRedraw = true) {
+    const resolved = nextTheme === "light" ? "light" : "dark";
+    state.theme = resolved;
+    document.documentElement.dataset.theme = resolved;
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, resolved);
+    } catch {
+      // Ignore storage failures in restricted modes
+    }
+    const labelEl = document.getElementById("theme-toggle-label");
+    if (labelEl) {
+      labelEl.textContent = resolved === "dark" ? "Nordic Light" : "Obsidian Dark";
+    }
+    if (shouldRedraw && state.snapshot) {
+      renderHeroSpline();
+      renderChartsIfReady();
+    }
+  }
+
+  function initTheme() {
+    let saved = "dark";
+    try {
+      const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (stored === "light" || stored === "dark") saved = stored;
+    } catch {
+      saved = "dark";
+    }
+    applyTheme(saved, false);
   }
 
   function formatMs(val) {
@@ -98,7 +147,7 @@
 
     if (state.mode === "featured") {
       pill.className = "status-pill tone-grey";
-      pillText.textContent = "Frozen 14-day report";
+      pillText.textContent = "Frozen baseline report";
       meta.textContent = `Snapshot timestamp: ${formatUtcDateShort(state.snapshot.generated_at)} UTC`;
       return;
     }
@@ -112,7 +161,7 @@
       pillText.textContent = `Live · updated ${formatAge(state.snapshot.generated_at)}`;
     } else if (ageHours <= 24) {
       pill.className = "status-pill tone-amber";
-      pillText.textContent = `Data is ${Math.floor(ageHours)} h old. GitHub's scheduler runs late at busy times`;
+      pillText.textContent = `Data is ${Math.floor(ageHours)} h old · GitHub scheduler lag`;
     } else {
       pill.className = "status-pill tone-red";
       pillText.textContent = "Collector paused, showing last results";
@@ -121,6 +170,7 @@
 
   function renderProviders(providers) {
     const grid = document.getElementById("provider-grid");
+    const healthStat = document.getElementById("sidebar-health-value");
     clearNode(grid);
 
     const list = providers && providers.length ? providers : [
@@ -129,18 +179,31 @@
       { provider: "openrouter", display_name: "OpenRouter", model_id: "pending", label: "No data", tone: "grey", strip_24h: [] },
     ];
 
-    for (const p of list) {
-      const card = el("article", "card");
-      const top = el("div", "provider-top");
-      top.appendChild(el("div", "provider-name", p.display_name));
+    const healthyCount = list.filter((p) => p.tone === "green").length;
+    if (healthStat) {
+      healthStat.textContent = `${healthyCount} / ${list.length} Providers OK`;
+    }
 
+    const validLatencies = list
+      .map((p) => Number(p.ttft_ms))
+      .filter((v) => Number.isFinite(v) && v > 0);
+    const maxTtft = Math.max(1, ...validLatencies);
+
+    for (const p of list) {
+      const card = el("article", "provider-item");
+      const top = el("div", "provider-top");
+
+      const nameWrap = el("div", "provider-name-wrap");
+      nameWrap.appendChild(el("div", "provider-name", p.display_name));
+      nameWrap.appendChild(el("div", "provider-model", p.model_id || "--"));
+      top.appendChild(nameWrap);
+
+      const okRatio = p.total_24h_eligible > 0 ? `${p.ok_24h_count}/${p.total_24h_eligible}` : "--";
       const badge = el("span", `status-pill tone-${p.tone || "grey"}`);
       badge.appendChild(el("span", "pill-dot"));
-      badge.appendChild(el("span", null, p.label || "No data"));
+      badge.appendChild(el("span", null, `${p.label || "No data"} · ${okRatio}`));
       top.appendChild(badge);
       card.appendChild(top);
-
-      card.appendChild(el("div", "provider-model", p.model_id || "--"));
 
       const metrics = el("div", "metrics-row");
       const addMetric = (labelText, valueText, tooltip) => {
@@ -154,20 +217,22 @@
 
       addMetric("Headers", formatMs(p.edge_ttfb_ms), "edge_ttfb_ms until HTTP response headers arrive");
       addMetric("First token", formatMs(p.ttft_ms), "ttft_ms until first visible output token delta");
-      const okRatio = p.total_24h_eligible > 0 ? `${p.ok_24h_count}/${p.total_24h_eligible}` : "--";
-      addMetric(
-        "24 h OK",
-        okRatio,
-        "Probe success among eligible calls in last 24h (404 retired models excluded)",
-      );
+      addMetric("24h eligible OK", okRatio, "Probe success among eligible calls in last 24h");
       card.appendChild(metrics);
+
+      const track = el("div", "latency-track");
+      const fill = el("div", `latency-fill is-${p.provider || "groq"}`);
+      const ttftVal = Number(p.ttft_ms);
+      const pct = Number.isFinite(ttftVal) && ttftVal > 0
+        ? Math.max(4, Math.min(100, (ttftVal / maxTtft) * 100))
+        : 0;
+      fill.style.width = `${pct.toFixed(1)}%`;
+      track.appendChild(fill);
+      card.appendChild(track);
 
       const strip = el("div", "strip-row");
       strip.setAttribute("role", "img");
-      strip.setAttribute(
-        "aria-label",
-        `${p.display_name} 24-hour probe history: ${okRatio} OK`,
-      );
+      strip.setAttribute("aria-label", `${p.display_name} 24-hour probe history: ${okRatio} OK`);
       const points = Array.isArray(p.strip_24h) ? p.strip_24h : [];
       const padCount = Math.max(0, 24 - points.length);
       for (let i = 0; i < padCount; i += 1) {
@@ -193,14 +258,29 @@
     const data = counters || { probes_logged: 0, days_running: 0, problem_calls: 0, cassettes_ci_passing: 0 };
 
     for (const spec of COUNTER_SPECS) {
-      const card = el("div", "counter-card");
+      const card = el("div", "kpi-item");
       card.title = spec.tip;
-      const head = el("div", "counter-label");
-      head.appendChild(el("span", null, spec.label));
-      card.appendChild(head);
-      const val = Number(data[spec.key] || 0).toLocaleString("en-US");
-      card.appendChild(el("div", "counter-value", val));
+      const valNum = Number(data[spec.key] || 0);
+      const valClass = spec.key === "problem_calls" && valNum > 0 ? "kpi-value is-alert" : "kpi-value";
+      card.appendChild(el("div", valClass, valNum.toLocaleString("en-US")));
+      card.appendChild(el("div", "kpi-label", spec.label));
       grid.appendChild(card);
+    }
+  }
+
+  function renderCaughtSummary(incidents) {
+    const container = document.getElementById("caught-summary-list");
+    clearNode(container);
+    if (!incidents || incidents.length === 0) {
+      container.appendChild(el("div", "meta-note", "All recent probes completed without anomalies."));
+      return;
+    }
+    for (const item of incidents.slice(0, 3)) {
+      const row = el("div", "caught-mini-row");
+      const msg = el("span", "caught-mini-msg", `${item.display_name}: ${item.headline}`);
+      const badge = el("span", `status-pill tone-${item.tone || "red"}`, item.badge_text);
+      row.append(msg, badge);
+      container.appendChild(row);
     }
   }
 
@@ -208,16 +288,20 @@
     const tbody = document.getElementById("probes-tbody");
     clearNode(tbody);
 
-    if (!rows || rows.length === 0) {
+    const visibleRows = (rows || []).filter(
+      (r) => state.providerFilter === "all" || r.provider === state.providerFilter
+    );
+
+    if (visibleRows.length === 0) {
       const tr = el("tr");
-      const td = el("td", "empty-cell", "No probes logged yet.");
+      const td = el("td", "empty-cell", "No probes logged for current filter.");
       td.colSpan = 5;
       tr.appendChild(td);
       tbody.appendChild(tr);
       return;
     }
 
-    rows.slice(0, 10).forEach((row, idx) => {
+    visibleRows.slice(0, 10).forEach((row, idx) => {
       const tr = el("tr", "probe-row");
       tr.tabIndex = 0;
       tr.setAttribute("aria-expanded", "false");
@@ -234,8 +318,7 @@
 
       const tdRes = el("td");
       tdRes.dataset.col = "result";
-      const badge = el("span", `status-pill tone-${row.tone || "grey"}`, row.label);
-      tdRes.appendChild(badge);
+      tdRes.appendChild(el("span", `status-pill tone-${row.tone || "grey"}`, row.label));
 
       const tdNet = el("td", "num", formatMs(row.edge_ttfb_ms));
       tdNet.dataset.col = "network";
@@ -276,12 +359,12 @@
     clearNode(container);
 
     if (!incidents || incidents.length === 0) {
-      container.appendChild(el("div", "card empty-state", "No non-OK calls or latency spikes caught yet."));
+      container.appendChild(el("div", "panel-card empty-state", "No non-OK calls or latency spikes caught yet."));
       return;
     }
 
     for (const item of incidents.slice(0, 5)) {
-      const card = el("article", "card");
+      const card = el("article", "incident-card");
       const head = el("div", "incident-head");
       const pill = el("span", `status-pill tone-${item.tone || "red"}`, `${item.badge_text} · ${item.display_name}`);
       head.appendChild(pill);
@@ -315,6 +398,326 @@
     return rows.filter((r) => new Date(r.observed_at_utc).getTime() >= cutoff);
   }
 
+  function buildCatmullRomCommands(coords) {
+    if (coords.length < 2) return "";
+    let d = "";
+    for (let i = 0; i < coords.length - 1; i += 1) {
+      const p0 = coords[Math.max(0, i - 1)];
+      const p1 = coords[i];
+      const p2 = coords[i + 1];
+      const p3 = coords[Math.min(coords.length - 1, i + 2)];
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      const cp1y = p1.y + (p2.y - p0.y) / 6;
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      const cp2y = p2.y - (p3.y - p1.y) / 6;
+      d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    }
+    return d;
+  }
+
+  function buildSmoothLinePath(coords) {
+    if (!coords || coords.length === 0) return "";
+    if (coords.length === 1) return `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
+    return `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}${buildCatmullRomCommands(coords)}`;
+  }
+
+  function buildSmoothBandPath(upperCoords, lowerCoords) {
+    if (!upperCoords.length || !lowerCoords.length) return "";
+    const uCmds = buildCatmullRomCommands(upperCoords);
+    const lRev = [...lowerCoords].reverse();
+    const lCmds = buildCatmullRomCommands(lRev);
+    return `M ${upperCoords[0].x.toFixed(1)} ${upperCoords[0].y.toFixed(1)}${uCmds} L ${lRev[0].x.toFixed(1)} ${lRev[0].y.toFixed(1)}${lCmds} Z`;
+  }
+
+  function renderHeroSpline() {
+    const mount = document.getElementById("hero-spline-mount");
+    const legend = document.getElementById("hero-spline-legend");
+    const note = document.getElementById("hero-latency-note");
+    if (!mount || !legend || !state.snapshot) return;
+
+    clearNode(mount);
+    clearNode(legend);
+
+    const allRows = state.snapshot.series_rows || [];
+    const ranged = filterRowsByRange(allRows, state.range);
+
+    const activeProviders = state.providerFilter === "all"
+      ? ["gemini", "openrouter", "groq"]
+      : [state.providerFilter];
+
+    const slotMap = new Map();
+    for (const r of ranged) {
+      const slot = String(r.observed_at_utc).slice(0, 13);
+      if (!slotMap.has(slot)) {
+        slotMap.set(slot, {
+          slot,
+          shortLabel: `${slot.slice(11, 13)}:00`,
+          fullLabel: `${slot.slice(5, 10)} ${slot.slice(11, 13)}:00`,
+          gemini: null,
+          groq: null,
+          openrouter: null,
+        });
+      }
+      const bucket = slotMap.get(slot);
+      if (r.ttft_ms !== null && r.ttft_ms !== undefined && Object.hasOwn(bucket, r.provider)) {
+        bucket[r.provider] = Number(r.ttft_ms);
+      }
+    }
+
+    const slots = Array.from(slotMap.values()).filter((s) =>
+      activeProviders.some((p) => s[p] !== null)
+    );
+
+    if (slots.length === 0) {
+      mount.appendChild(el("div", "empty-state", "No eligible OK latency readings in this window."));
+      return;
+    }
+
+    const latestValues = {};
+    for (const prov of activeProviders) {
+      for (let i = slots.length - 1; i >= 0; i -= 1) {
+        if (slots[i][prov] !== null) {
+          latestValues[prov] = slots[i][prov];
+          break;
+        }
+      }
+    }
+
+    const seriesMeta = [
+      { key: "gemini", label: "Gemini", color: cssVar("--series-gemini"), dashed: false, swatchClass: "legend-swatch" },
+      { key: "openrouter", label: "OpenRouter", color: cssVar("--series-openrouter"), dashed: true, swatchClass: "legend-swatch-dashed" },
+      { key: "groq", label: "Groq", color: cssVar("--series-groq"), dashed: false, swatchClass: "legend-swatch" },
+    ];
+
+    for (const s of seriesMeta) {
+      if (!activeProviders.includes(s.key)) continue;
+      const item = el("span", "legend-item");
+      const sw = el("span", s.swatchClass);
+      if (s.swatchClass === "legend-swatch") sw.style.backgroundColor = s.color;
+      item.appendChild(sw);
+      const valText = latestValues[s.key] !== undefined ? ` (${formatMs(latestValues[s.key])})` : "";
+      item.appendChild(el("span", null, `${s.label}${valText}`));
+      legend.appendChild(item);
+    }
+
+    const bandLegend = el("span", "legend-item");
+    bandLegend.appendChild(el("span", "legend-swatch-band"));
+    bandLegend.appendChild(el("span", null, "Latency Spread Band"));
+    legend.appendChild(bandLegend);
+
+    if (note) {
+      note.textContent = `${slots.length} UTC hourly buckets · real TTFT trajectories (hovered point shows exact reading).`;
+    }
+
+    const allVals = [];
+    for (const s of slots) {
+      for (const prov of activeProviders) {
+        if (s[prov] !== null) allVals.push(s[prov]);
+      }
+    }
+    const rawMax = Math.max(200, ...allVals);
+    const step = rawMax <= 500 ? 100 : rawMax <= 1200 ? 250 : 500;
+    const yMax = Math.ceil((rawMax * 1.12) / step) * step;
+
+    const W = 680;
+    const H = 286;
+    const padL = 52;
+    const padR = 20;
+    const padT = 36;
+    const padB = 32;
+    const innerW = W - padL - padR;
+    const innerH = H - padT - padB;
+
+    const toX = (idx) => padL + (slots.length === 1 ? innerW / 2 : (idx / (slots.length - 1)) * innerW);
+    const toY = (val) => padT + ((yMax - val) / Math.max(1, yMax)) * innerH;
+
+    const gridColor = cssVar("--grid-line");
+    const mutedColor = cssVar("--text-muted");
+    const tooltipBg = cssVar("--tooltip-bg");
+    const tooltipFg = cssVar("--tooltip-fg");
+    const bandFill = cssVar("--band-fill");
+    const accentColor = cssVar("--accent");
+
+    const svg = svgEl("svg", {
+      viewBox: `0 0 ${W} ${H}`,
+      class: "spline-svg",
+      role: "img",
+      "aria-label": "Smooth Bezier curve comparing first-token latency across monitored AI APIs",
+    });
+
+    for (let v = 0; v <= yMax; v += step) {
+      const y = toY(v);
+      svg.appendChild(svgEl("line", {
+        x1: padL,
+        x2: W - padR,
+        y1: y,
+        y2: y,
+        stroke: gridColor,
+        "stroke-width": "1",
+      }));
+      const t = svgEl("text", {
+        x: padL - 8,
+        y: y + 4,
+        "text-anchor": "end",
+        fill: mutedColor,
+        "font-size": "11",
+      });
+      t.textContent = `${v} ms`;
+      svg.appendChild(t);
+    }
+
+    // Spread Envelope (actual min to max across active curves per timestamp, or +-mad if single provider)
+    const upperBand = [];
+    const lowerBand = [];
+    for (let i = 0; i < slots.length; i += 1) {
+      const vals = activeProviders.map((p) => slots[i][p]).filter((x) => x !== null);
+      if (vals.length > 0) {
+        const hi = Math.max(...vals);
+        const lo = Math.min(...vals);
+        const padVal = activeProviders.length === 1 ? Math.max(25, hi * 0.14) : 0;
+        upperBand.push({ x: toX(i), y: toY(Math.min(yMax, hi + padVal)) });
+        lowerBand.push({ x: toX(i), y: toY(Math.max(0, lo - padVal)) });
+      }
+    }
+    if (upperBand.length >= 2) {
+      svg.appendChild(svgEl("path", {
+        d: buildSmoothBandPath(upperBand, lowerBand),
+        fill: bandFill,
+      }));
+    }
+
+    for (const s of seriesMeta) {
+      if (!activeProviders.includes(s.key)) continue;
+      const pts = [];
+      for (let i = 0; i < slots.length; i += 1) {
+        if (slots[i][s.key] !== null) {
+          pts.push({ x: toX(i), y: toY(slots[i][s.key]) });
+        }
+      }
+      if (pts.length >= 2) {
+        const attrs = {
+          d: buildSmoothLinePath(pts),
+          fill: "none",
+          stroke: s.color,
+          "stroke-width": "2.4",
+          "stroke-linecap": "round",
+        };
+        if (s.dashed) attrs["stroke-dasharray"] = "5 4";
+        svg.appendChild(svgEl("path", attrs));
+      } else if (pts.length === 1) {
+        svg.appendChild(svgEl("circle", {
+          cx: pts[0].x,
+          cy: pts[0].y,
+          r: "4",
+          fill: s.color,
+        }));
+      }
+    }
+
+    const activeIdx = state.hoveredSlotIdx !== null && state.hoveredSlotIdx < slots.length
+      ? state.hoveredSlotIdx
+      : slots.length - 1;
+    const activeSlot = slots[activeIdx];
+    const activeX = toX(activeIdx);
+
+    svg.appendChild(svgEl("line", {
+      x1: activeX,
+      x2: activeX,
+      y1: padT,
+      y2: H - padB,
+      stroke: accentColor,
+      "stroke-width": "1.2",
+      "stroke-dasharray": "3 3",
+      opacity: "0.6",
+    }));
+
+    const focusProv = activeProviders.find((p) => p === "groq" && activeSlot.groq !== null)
+      || activeProviders.find((p) => activeSlot[p] !== null)
+      || activeProviders[0];
+    const focusVal = activeSlot[focusProv];
+
+    for (const s of seriesMeta) {
+      if (!activeProviders.includes(s.key) || activeSlot[s.key] === null) continue;
+      svg.appendChild(svgEl("circle", {
+        cx: activeX,
+        cy: toY(activeSlot[s.key]),
+        r: "5",
+        fill: s.color,
+        stroke: cssVar("--surface"),
+        "stroke-width": "2",
+      }));
+    }
+
+    if (focusVal !== null && focusVal !== undefined) {
+      const tipText = activeProviders.length === 1
+        ? `${activeSlot.fullLabel} UTC · ${formatMs(focusVal)}`
+        : `${activeSlot.shortLabel} UTC · ${seriesMeta.find((x) => x.key === focusProv)?.label}: ${formatMs(focusVal)}`;
+      const boxW = Math.max(170, Math.round(tipText.length * 6.5 + 22));
+      const boxX = Math.min(W - boxW - 4, Math.max(padL + 4, activeX - boxW / 2));
+      const boxY = 6;
+      const g = svgEl("g", { transform: `translate(${boxX}, ${boxY})` });
+      g.appendChild(svgEl("rect", {
+        width: boxW,
+        height: "24",
+        rx: "6",
+        fill: tooltipBg,
+      }));
+      const txt = svgEl("text", {
+        x: boxW / 2,
+        y: "16",
+        "text-anchor": "middle",
+        fill: tooltipFg,
+        "font-size": "11",
+        "font-weight": "600",
+      });
+      txt.textContent = tipText;
+      g.appendChild(txt);
+      svg.appendChild(g);
+    }
+
+    const tickEvery = Math.max(1, Math.ceil(slots.length / 6));
+    const hitW = innerW / Math.max(1, slots.length);
+    slots.forEach((slot, idx) => {
+      if (idx % tickEvery === 0 || idx === slots.length - 1) {
+        const xl = svgEl("text", {
+          x: toX(idx),
+          y: H - 8,
+          "text-anchor": "middle",
+          fill: idx === activeIdx ? cssVar("--text") : mutedColor,
+          "font-size": "11",
+          "font-weight": idx === activeIdx ? "600" : "400",
+        });
+        xl.textContent = slot.shortLabel;
+        svg.appendChild(xl);
+      }
+
+      const hit = svgEl("rect", {
+        x: toX(idx) - hitW / 2,
+        y: padT,
+        width: hitW,
+        height: innerH,
+        fill: "transparent",
+        class: "spline-hit",
+      });
+      hit.addEventListener("mouseenter", () => {
+        if (state.hoveredSlotIdx !== idx) {
+          state.hoveredSlotIdx = idx;
+          renderHeroSpline();
+        }
+      });
+      svg.appendChild(hit);
+    });
+
+    svg.addEventListener("mouseleave", () => {
+      if (state.hoveredSlotIdx !== null) {
+        state.hoveredSlotIdx = null;
+        renderHeroSpline();
+      }
+    });
+
+    mount.appendChild(svg);
+  }
+
   function destroyCharts() {
     for (const key of Object.keys(state.charts)) {
       if (state.charts[key]) {
@@ -322,10 +725,6 @@
         delete state.charts[key];
       }
     }
-  }
-
-  function cssVar(name) {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   }
 
   function renderChartsIfReady() {
@@ -362,10 +761,8 @@
 
     const filtered = filterRowsByRange(allRows, state.range);
     const mutedColor = cssVar("--text-muted");
-    const gridColor = cssVar("--border");
+    const gridColor = cssVar("--grid-line");
 
-    // Group rows by rounded UTC hour bucket so Chart 1 plots distinct per-provider curves
-    // without sawtooth interleaving across unrelated models.
     const slotMap = new Map();
     for (const r of filtered) {
       const slot = String(r.observed_at_utc).slice(0, 13);
@@ -375,19 +772,11 @@
           gemini: null,
           groq: null,
           openrouter: null,
-          edgeVals: [],
-          lagSec: 0,
         });
       }
       const bucket = slotMap.get(slot);
       if (r.ttft_ms !== null && r.ttft_ms !== undefined && Object.hasOwn(bucket, r.provider)) {
         bucket[r.provider] = r.ttft_ms;
-      }
-      if (r.edge_ttfb_ms !== null && r.edge_ttfb_ms !== undefined) {
-        bucket.edgeVals.push(r.edge_ttfb_ms);
-      }
-      if (r.cron_lag_sec !== null && r.cron_lag_sec !== undefined) {
-        bucket.lagSec = Math.max(bucket.lagSec, r.cron_lag_sec);
       }
     }
     const slots = Array.from(slotMap.values());
@@ -412,7 +801,7 @@
           {
             label: "Gemini TTFT",
             data: slots.map((s) => s.gemini),
-            borderColor: "#cbece2",
+            borderColor: cssVar("--series-gemini"),
             pointRadius: 2,
             spanGaps: true,
             tension: 0.4,
@@ -420,8 +809,8 @@
           {
             label: "Groq TTFT",
             data: slots.map((s) => s.groq),
-            borderColor: cssVar("--green"),
-            backgroundColor: "rgba(201, 241, 88, 0.12)",
+            borderColor: cssVar("--series-groq"),
+            backgroundColor: cssVar("--green-bg"),
             fill: true,
             pointRadius: 2,
             spanGaps: true,
@@ -430,7 +819,7 @@
           {
             label: "OpenRouter TTFT",
             data: slots.map((s) => s.openrouter),
-            borderColor: cssVar("--amber"),
+            borderColor: cssVar("--series-openrouter"),
             borderDash: [5, 3],
             pointRadius: 2,
             spanGaps: true,
@@ -455,7 +844,7 @@
             label: `${state.bandProvider} OK TTFT`,
             data: bands.map((b) => b.observed_ms),
             borderColor: cssVar("--accent"),
-            backgroundColor: "rgba(201, 241, 88, 0.10)",
+            backgroundColor: cssVar("--band-fill"),
             fill: true,
             tension: 0.4,
             pointRadius: bands.map((b) => (b.is_anomaly ? 6 : 2)),
@@ -497,9 +886,9 @@
       data: {
         labels: dayKeys,
         datasets: [
-          { label: "OK", data: dayKeys.map((k) => dailyMap.get(k).ok), backgroundColor: cssVar("--green"), maxBarThickness: 36, borderRadius: 999 },
-          { label: "Rate-limited 429", data: dayKeys.map((k) => dailyMap.get(k).rate), backgroundColor: cssVar("--amber"), maxBarThickness: 36, borderRadius: 999 },
-          { label: "Failing / Retired", data: dayKeys.map((k) => dailyMap.get(k).fail), backgroundColor: cssVar("--red"), maxBarThickness: 36, borderRadius: 999 },
+          { label: "OK", data: dayKeys.map((k) => dailyMap.get(k).ok), backgroundColor: cssVar("--green"), maxBarThickness: 32, borderRadius: 6 },
+          { label: "Rate-limited 429", data: dayKeys.map((k) => dailyMap.get(k).rate), backgroundColor: cssVar("--amber"), maxBarThickness: 32, borderRadius: 6 },
+          { label: "Failing / Retired", data: dayKeys.map((k) => dailyMap.get(k).fail), backgroundColor: cssVar("--red"), maxBarThickness: 32, borderRadius: 6 },
         ],
       },
       options: {
@@ -520,8 +909,10 @@
     }
 
     updateHeaderFreshness();
-    renderProviders(snapshot.providers);
     renderCounters(snapshot.counters);
+    renderHeroSpline();
+    renderProviders(snapshot.providers);
+    renderCaughtSummary(snapshot.what_it_caught);
     renderProbesTable(snapshot.last_10_probes);
     renderIncidents(snapshot.what_it_caught);
     renderChartsIfReady();
@@ -576,6 +967,13 @@
   }
 
   function wireControls() {
+    const themeToggle = document.getElementById("theme-toggle");
+    if (themeToggle) {
+      themeToggle.addEventListener("click", () => {
+        applyTheme(state.theme === "dark" ? "light" : "dark", true);
+      });
+    }
+
     const tabLive = document.getElementById("tab-live");
     const tabFeat = document.getElementById("tab-featured");
     tabLive.addEventListener("click", () => {
@@ -596,6 +994,22 @@
       refreshData();
     });
 
+    document.querySelectorAll("#provider-filter-group .filter-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.providerFilter = btn.dataset.provider || "all";
+        state.hoveredSlotIdx = null;
+        document.querySelectorAll("#provider-filter-group .filter-pill").forEach((other) => {
+          const active = other === btn;
+          other.classList.toggle("is-active", active);
+          other.setAttribute("aria-pressed", String(active));
+        });
+        if (state.snapshot) {
+          renderHeroSpline();
+          renderProbesTable(state.snapshot.last_10_probes);
+        }
+      });
+    });
+
     document.getElementById("engineers-panel").addEventListener("toggle", renderChartsIfReady);
     const openEngineers = () => {
       const panel = document.getElementById("engineers-panel");
@@ -608,11 +1022,13 @@
     document.querySelectorAll(".range-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.range = btn.dataset.range || "24h";
+        state.hoveredSlotIdx = null;
         document.querySelectorAll(".range-btn").forEach((other) => {
           const active = other === btn;
           other.classList.toggle("active", active);
           other.setAttribute("aria-pressed", String(active));
         });
+        renderHeroSpline();
         renderChartsIfReady();
       });
     });
@@ -631,6 +1047,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    initTheme();
     wireControls();
     refreshData();
     window.setInterval(updateHeaderFreshness, CLOCK_TICK_MS);
