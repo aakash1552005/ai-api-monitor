@@ -579,6 +579,11 @@ main {
   padding: 20px 24px 32px;
 }
 
+main[id],
+main [id] {
+  scroll-margin-top: 84px;
+}
+
 /* ============================================================================
    Hero Strip + Hairline KPIs
    ============================================================================ */
@@ -731,7 +736,7 @@ main {
 .spline-panel {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 14px;
 }
 
@@ -808,6 +813,9 @@ main {
 .spline-canvas-wrap {
   position: relative;
   min-height: 270px;
+  flex: 1;
+  display: flex;
+  align-items: center;
 }
 
 .spline-svg {
